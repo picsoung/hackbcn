@@ -26,6 +26,7 @@ import {
 } from './ownership'
 import {
   claimEmailHash,
+  claimEmail,
   claimKeyId,
   claimLookupKey,
   claimRosterDigest,
@@ -358,6 +359,7 @@ export async function organiserProjectClaims(
       name: identityAccounts.name,
       emailVerified: identityAccounts.emailVerified,
       requestedAt: projectClaims.requestedAt,
+      automaticBlocked: projectClaims.automaticBlocked,
     })
     .from(projectClaims)
     .innerJoin(
@@ -370,14 +372,71 @@ export async function organiserProjectClaims(
       asc(projectClaims.requestedAt),
     )
     .limit(100)
+  const keys = Array.from(new Set(rows.map((row) => row.projectKey)))
+  const [proofs, content] = keys.length
+    ? await Promise.all([
+        getDb()
+          .select()
+          .from(projectClaimEvidence)
+          .where(
+            and(
+              inArray(projectClaimEvidence.projectKey, keys),
+              isNull(projectClaimEvidence.disabledAt),
+            ),
+          ),
+        getDb()
+          .select({
+            key: projectContent.projectKey,
+            approved: projectContent.approvedContent,
+          })
+          .from(projectContent)
+          .where(inArray(projectContent.projectKey, keys)),
+      ])
+    : [[], []]
+  const lookup = claimLookupKey()
   return Promise.all(
-    rows.map(async (row) => ({
-      ...row,
-      requestedAt: row.requestedAt.toISOString(),
-      projectName:
-        (await sourceProject(row.projectKey, locale))?.card.name ??
-        row.projectKey,
-    })),
+    rows.map(async ({ automaticBlocked, ...row }) => {
+      const source = await sourceProject(row.projectKey, locale)
+      const approved = content.find(
+        (entry) => entry.key === row.projectKey,
+      )?.approved
+      const matches =
+        lookup &&
+        claimEmail(row.email) &&
+        row.emailVerified &&
+        source &&
+        !automaticBlocked
+          ? proofs.filter(
+              (proof) =>
+                proof.projectKey === row.projectKey &&
+                proof.keyId === claimKeyId(lookup) &&
+                proof.emailHash === claimEmailHash(row.email!, lookup) &&
+                proof.rosterDigest === claimRosterDigest(source.card.hackers) &&
+                proof.creditIndex >= 0 &&
+                proof.creditIndex < source.card.hackers.length,
+            )
+          : []
+      return {
+        ...row,
+        requestedAt: row.requestedAt.toISOString(),
+        projectName: approved?.name ?? source?.card.name ?? row.projectKey,
+        project: source
+          ? {
+              href: source.card.href,
+              eventName: source.card.eventName,
+              eventHref: source.card.eventHref,
+              description: approved?.description ?? source.card.description,
+              image: approved?.image ?? source.card.image,
+              builders: source.card.hackers.map(({ name }) => ({ name })),
+            }
+          : null,
+        // Keyed proof values and registration addresses stay on the server.
+        matchedCredit:
+          matches.length === 1
+            ? source!.card.hackers[matches[0].creditIndex].name
+            : null,
+      }
+    }),
   )
 }
 

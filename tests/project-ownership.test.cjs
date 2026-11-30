@@ -14,11 +14,73 @@ const {
   isProjectOrganiser,
 } = require('../lib/projects/ownership.ts')
 const proof = require('../lib/projects/email-proof.ts')
+const {
+  projectEditChanges,
+  changedWords,
+} = require('../lib/projects/edit-comparison.ts')
 const { archivedProjectCard } = require('../lib/project-cards.ts')
 const {
   prepareEvidence,
 } = require('../scripts/prepare-project-claim-evidence.cjs')
 const key = 'a'.repeat(64)
+
+test('edit review isolates changed fields, including removed links and pictures', () => {
+  const current = {
+    name: 'Demo',
+    description: 'Original pitch',
+    website: 'https://example.test',
+    video: '',
+    image: '/old.png',
+  }
+  assert.deepEqual(projectEditChanges(current, { ...current }), [])
+  assert.deepEqual(
+    projectEditChanges(current, { ...current, website: '', image: '/new.png' }),
+    [
+      { field: 'website', before: 'https://example.test', after: '' },
+      { field: 'image', before: '/old.png', after: '/new.png' },
+    ],
+  )
+  assert.deepEqual(
+    projectEditChanges(
+      { ...current, image: undefined },
+      { ...current, image: '' },
+    ),
+    [],
+  )
+})
+
+test('before/after highlights preserve exact Unicode text, whitespace, removals and insertions', () => {
+  const before = 'Hola Barcelona,\nwe built a small demo.',
+    after = 'Hola Barcelona,\nwe built a useful demo.'
+  const diff = changedWords(before, after)
+  assert.equal(diff.before.map((p) => p.text).join(''), before)
+  assert.equal(diff.after.map((p) => p.text).join(''), after)
+  assert.equal(
+    diff.before
+      .filter((p) => p.changed)
+      .map((p) => p.text)
+      .join(''),
+    'small',
+  )
+  assert.equal(
+    diff.after
+      .filter((p) => p.changed)
+      .map((p) => p.text)
+      .join(''),
+    'useful',
+  )
+  for (const [a, b] of [
+    ['', '<script>text only</script>'],
+    ['removed URL', ''],
+    ['à bientôt', 'fins aviat'],
+    ['word '.repeat(700), 'word '.repeat(699) + 'changed'],
+  ]) {
+    const result = changedWords(a, b)
+    assert.equal(result.before.map((p) => p.text).join(''), a)
+    assert.equal(result.after.map((p) => p.text).join(''), b)
+    assert.ok([...result.before, ...result.after].some((p) => p.changed))
+  }
+})
 
 test('project references accept canonical routes and reject traversal, credentials and foreign sites', () => {
   assert.deepEqual(
