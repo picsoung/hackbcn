@@ -163,10 +163,56 @@ async function verifyPendingReviews(origin, token) {
           'Pending title for organiser review',
         ),
       )
+      const diff = page.locator('[data-changed-field="name"]')
+      await diff.waitFor()
+      assert.match(await diff.textContent(), /Travel Tetris/)
+      assert.match(
+        await diff.textContent(),
+        /Pending title for organiser review/,
+      )
+      assert.ok(await diff.locator('del').count())
+      assert.ok(await diff.locator('ins').count())
+      const { projectReviewCopy } = require('../data/project-review.ts')
+      const labels = projectReviewCopy(locale)
+      assert.ok((await diff.textContent()).includes(labels.before))
+      assert.ok((await diff.textContent()).includes(labels.after))
+      assert.ok(
+        (await page.locator('#project-review').textContent()).includes(
+          'member-route@example.test',
+        ),
+      )
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+        `${locale}: review diff fits a mobile viewport`,
+      )
     }
     await page.goto(
       `${origin}/en/account/review?project=archive%3Aaisummit25%2Ftravel-tetris#project-review`,
     )
+    if (process.env.HACKBARNA_REVIEW_SCREENSHOTS) {
+      const fs = require('node:fs')
+      fs.mkdirSync(process.env.HACKBARNA_REVIEW_SCREENSHOTS, {
+        recursive: true,
+      })
+      await page.locator('[data-changed-field="name"]').waitFor()
+      await page.screenshot({
+        path: path.join(
+          process.env.HACKBARNA_REVIEW_SCREENSHOTS,
+          'project-diff-mobile.png',
+        ),
+      })
+      await page.setViewportSize({ width: 1440, height: 1100 })
+      await page.locator('#project-review').scrollIntoViewIfNeeded()
+      await page.screenshot({
+        path: path.join(
+          process.env.HACKBARNA_REVIEW_SCREENSHOTS,
+          'project-diff-desktop.png',
+        ),
+      })
+      await page.setViewportSize({ width: 390, height: 844 })
+    }
     await page
       .locator('#project-review')
       .getByRole('button', { name: 'Approve changes', exact: true })
@@ -187,6 +233,37 @@ async function verifyPendingReviews(origin, token) {
     )
     await queue.locator('a[href*="?claim="]').click()
     const claim = page.locator('#ownership-review details[open]')
+    await claim.waitFor()
+    assert.match(await claim.textContent(), /Project being claimed/)
+    assert.match(await claim.textContent(), /Recorded builders/)
+    assert.match(await claim.textContent(), /Colin Stark/)
+    assert.match(await claim.textContent(), /Account email verified/)
+    assert.match(await claim.textContent(), /hasn’t been matched/)
+    assert.match(
+      await claim.textContent(),
+      /does not replace the listed builders/,
+    )
+    assert.equal(
+      await claim.locator('a[href*="/account/projects/edit"]').count(),
+      1,
+    )
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+      'Ownership context fits a mobile viewport',
+    )
+    if (process.env.HACKBARNA_REVIEW_SCREENSHOTS) {
+      await page.setViewportSize({ width: 1440, height: 1100 })
+      await page.locator('#ownership-review').scrollIntoViewIfNeeded()
+      await page.screenshot({
+        path: path.join(
+          process.env.HACKBARNA_REVIEW_SCREENSHOTS,
+          'ownership-review-desktop.png',
+        ),
+      })
+      await page.setViewportSize({ width: 390, height: 844 })
+    }
     await claim
       .locator('textarea[name="note"]')
       .fill('Disposable organiser review fixture.')
@@ -559,7 +636,8 @@ async function main() {
       updatedBy: member.id,
       currentContent: {
         name: 'Pending title for organiser review',
-        description: 'A proposed description awaiting organiser approval.',
+        description:
+          'Micro itineraries for business travelers, with shared team plans.',
         website: 'https://example.test/pending-project',
         video: '',
         image: '',
