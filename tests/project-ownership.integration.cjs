@@ -169,6 +169,39 @@ async function main() {
       (error) => error.status === 403,
     )
     await assert.rejects(
+      () => store.organiserProjectClaims(alice, 'en'),
+      (error) => error.status === 403,
+    )
+    const review = await store.organiserProjectClaims(organiser, 'en')
+    const ownerReview = review.find((row) => row.email === alice.email)
+    assert.equal(ownerReview.matchedCredit, source.card.hackers[0].name)
+    assert.equal(ownerReview.project.href, source.card.href)
+    assert.equal(ownerReview.project.eventName, source.card.eventName)
+    assert.equal(
+      ownerReview.project.builders.length,
+      source.card.hackers.length,
+    )
+    assert.equal(
+      review.find((row) => row.email === stranger.email).matchedCredit,
+      null,
+    )
+    assert.doesNotMatch(JSON.stringify(review), /emailHash|keyId|sourceDigest/)
+    await database
+      .update(tables.projectClaimEvidence)
+      .set({ rosterDigest: 'f'.repeat(64) })
+      .where(eq(tables.projectClaimEvidence.projectKey, projectKey))
+    assert.equal(
+      (await store.organiserProjectClaims(organiser, 'en')).find(
+        (row) => row.email === alice.email,
+      ).matchedCredit,
+      null,
+      'Stale source proofs are not presented as verification',
+    )
+    await database
+      .update(tables.projectClaimEvidence)
+      .set({ rosterDigest: proof.claimRosterDigest(source.card.hackers) })
+      .where(eq(tables.projectClaimEvidence.projectKey, projectKey))
+    await assert.rejects(
       () => store.requestProjectClaim(unverified, projectKey, ''),
       (error) => error.status === 403,
     )

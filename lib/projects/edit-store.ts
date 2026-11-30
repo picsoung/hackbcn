@@ -1,13 +1,14 @@
 import 'server-only'
 import { enqueueReviewNotification } from './review-queue'
 import { reviewNotificationSettings, reviewText } from './review-notifications'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { getDb } from '@/db'
 import {
   projectContent,
   projectContentHistory,
   projectVisibility,
   creatorPrivacy,
+  identityAccounts,
 } from '@/db/schema'
 import type { IdentityUser } from '@/lib/auth/types'
 import { assertMediaReference } from '@/lib/media/store'
@@ -194,21 +195,48 @@ export async function projectEditsForReview(
 ) {
   if (!isProjectOrganiser(user)) throw new ProjectAccessError('forbidden', 403)
   const rows = await getDb()
-    .select()
+    .select({
+      state: projectContent,
+      name: identityAccounts.name,
+      email: identityAccounts.email,
+    })
     .from(projectContent)
+    .leftJoin(
+      identityAccounts,
+      eq(projectContent.updatedBy, identityAccounts.id),
+    )
     .where(eq(projectContent.status, 'pending'))
     .orderBy(desc(projectContent.updatedAt))
     .limit(100)
+  const visibility = rows.length
+    ? await getDb()
+        .select()
+        .from(projectVisibility)
+        .where(
+          inArray(
+            projectVisibility.projectKey,
+            rows.map(({ state }) => state.projectKey),
+          ),
+        )
+    : []
   return (
     await Promise.all(
-      rows.map(async (row) => {
+      rows.map(async ({ state: row, name, email }) => {
         const source = await sourceProject(row.projectKey, locale),
           original = await sourceContent(row.projectKey)
         if (!source || !original || !row.currentContent) return null
         return {
           key: row.projectKey,
-          name: source.card.name,
+          name: row.approvedContent?.name ?? source.card.name,
           eventName: source.card.eventName,
+          href: source.card.href,
+          submittedAt: row.updatedAt.toISOString(),
+          submittedBy: { name, email },
+          visibility:
+            source.reference.kind === 'submitted'
+              ? source.visibility
+              : (visibility.find((entry) => entry.projectKey === row.projectKey)
+                  ?.visibility ?? source.visibility),
           revision: row.revision,
           current: {
             ...(row.approvedContent ?? original),
