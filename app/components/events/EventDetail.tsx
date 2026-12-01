@@ -70,11 +70,11 @@ function formatDateRange(startDate: string, endDate: string) {
   return `${startStr} – ${endStr}`
 }
 
-function formatTimeRange(startDate: string, endDate: string) {
+function formatTimeRange(startDate: string, endDate: string, timeZone = 'Europe/Madrid') {
   const start = new Date(startDate)
   const end = new Date(endDate)
   const fmt = (d: Date) =>
-    d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+    d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone })
   return `${fmt(start)} – ${fmt(end)}`
 }
 
@@ -507,7 +507,7 @@ export default function EventDetail({
                       {formatDateRange(event.startDate, event.endDate)}
                       {isHackNight && (
                         <span className="mt-1 block sm:ml-2 sm:mt-0 sm:inline">
-                          <span className="hidden sm:inline">· </span>{formatTimeRange(event.startDate, event.endDate)}
+                          <span className="hidden sm:inline">· </span>{formatTimeRange(event.startDate, event.endDate, event.timeZone)}
                         </span>
                       )}
                     </span>
