@@ -102,6 +102,13 @@ async function verifyPage(path, content, translated = false) {
 await verifyPage('/fr', /HackBarna/, true)
 await verifyPage('/fr/events', /Linkup/, true)
 await verifyPage('/fr/events/hacknight-3-linkup-2026', /Linkup/, true)
+// Production servers run in UTC. The venue's local time must already be correct
+// in the HTML, before the browser hydrates it in the visitor's own timezone.
+await verifyPage(
+  '/en/events/hack-your-gift-2026',
+  /5:30\s*PM\s*–\s*10:00\s*PM/,
+  true,
+)
 await verifyPage('/en/conduct', /harassment/i, true)
 await verifyPage('/fr/conduct', /harcèlement/i, true)
 if (process.argv.includes('--with-projects')) {
