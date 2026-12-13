@@ -15,11 +15,36 @@ export type LiveEvent = {
   hashtag: string
   /** Set to false after the event to freeze the wall: no new submissions or votes. */
   open: boolean
+  /** Account-based submissions have a separate window. They never enable legacy votes. */
+  hub?: {
+    startsAt: string
+    endsAt: string
+    demosAt: string
+    zone: string
+    ideas: import('@/data/event-hub').Idea[]
+  }
   /** Removed test entries stay out of public pages, including after an import replay. */
   hiddenProjectSlugs?: string[]
 }
 
 export const LIVE_EVENTS: Record<string, LiveEvent> = {
+  'hack-your-gift-2026': {
+    slug: 'hack-your-gift-2026',
+    name: 'Hack Your Gift',
+    date: 'Mon 14 Dec 2026 · 17:30',
+    venue: 'Itnig, Carrer de Pujades 100, Barcelona',
+    registrationUrl: 'https://luma.com/yhqk9e81',
+    image: '/events/hack-your-gift-2026/poster.jpg',
+    hashtag: 'HackBarna',
+    open: false,
+    hub: {
+      startsAt: '2026-12-14T17:30:00+01:00',
+      endsAt: '2026-12-14T22:00:00+01:00',
+      demosAt: '2026-12-14T20:15:00+01:00',
+      zone: 'Europe/Madrid',
+      ideas: ['bingo', 'tickets', 'tio', 'quiz'],
+    },
+  },
   'hacknight-5-jevathon-2026': {
     slug: 'hacknight-5-jevathon-2026',
     name: 'HackNight #5: Jev-a-thon',

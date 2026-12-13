@@ -100,6 +100,7 @@ export async function organiserCatalog(user: IdentityUser, locale: string) {
           getLiveEvent(source.eventSlug)!,
       ),
       visibility: source.visibility,
+      listingApproved: source.listingApproved,
       revision:
         settings.get(`submitted:${source.eventSlug}:${source.slug}`)
           ?.revision ?? 0,

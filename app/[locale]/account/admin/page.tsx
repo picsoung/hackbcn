@@ -1,3 +1,4 @@
+import { hubCopy } from '@/data/event-hub'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import AccountWorkspace from '@/app/components/auth/AccountWorkspace'
@@ -183,6 +184,13 @@ export default async function OrganiserPage({
             </span>
           </Link>
         ))}
+        <Link
+          prefetch={false}
+          href={'/' + locale + '/account/admin/events'}
+          className={accountSecondary}
+        >
+          {hubCopy(locale).admin}
+        </Link>
       </nav>
       <form className="mb-8 grid items-end gap-4 border-y border-ink/15 py-5 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]">
         <input
@@ -285,8 +293,12 @@ export default async function OrganiserPage({
                   )}
                 </div>
                 <p className="text-sm text-ink-dim">
-                  {copy[row.visibility]} ·{' '}
-                  {copy[row.claimCount ? 'claimed' : 'unclaimed']}
+                  {row.visibility === 'public' &&
+                  'listingApproved' in row &&
+                  !row.listingApproved
+                    ? hubCopy(locale).held
+                    : copy[row.visibility]}{' '}
+                  · {copy[row.claimCount ? 'claimed' : 'unclaimed']}
                   {row.hasHiddenCreators && (
                     <span className="mt-1 block">{copy.creatorsHidden}</span>
                   )}

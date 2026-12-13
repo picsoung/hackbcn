@@ -21,6 +21,9 @@ import { getTestimonialsForEvent } from '@/data/testimonials'
 import { withUtm } from '../../helpers/utm'
 import { trackOutbound } from '../../helpers/track'
 import { sponsorBookingUrl } from '@/lib/sponsorship'
+import EventHub from './EventHub'
+import { availability, type EventWindow } from '@/lib/live/participation'
+import { hubCopy } from '@/data/event-hub'
 import { getLiveEvent } from '@/lib/live/config'
 
 // Render a small subset of markdown — inline [label](url) links — inside
@@ -420,6 +423,7 @@ export default function EventDetail({
   mentors,
   locale,
   projectCount = 0,
+  participation,
   projectsSection,
 }: {
   event: Event
@@ -429,6 +433,7 @@ export default function EventDetail({
   mentors: Person[]
   locale: string
   projectCount?: number
+  participation?: {window: EventWindow; now: number}
   projectsSection?: React.ReactNode
 }) {
   const intl = useIntl()
@@ -436,6 +441,8 @@ export default function EventDetail({
   const isPast = event.past ?? new Date(event.endDate) < new Date()
   const isHackNight = event.eventType === 'hacknight'
   const liveEvent = getLiveEvent(event.slug)
+  const phase = participation && availability(participation.window, participation.now)
+  const activeHub = phase && !phase.archived
   const eventTestimonials = getTestimonialsForEvent(event.slug)
   const schedule = event.schedule?.[intl.locale] || event.schedule?.en || []
   const challenges = event.challenges?.[intl.locale] || event.challenges?.en || []
@@ -526,12 +533,13 @@ export default function EventDetail({
               </div>
 
               <div className="order-3 min-w-0">
+                {activeHub && <Link href="#participate" className="hb-px mb-4 inline-flex min-h-12 items-center justify-center bg-accent px-5 py-3 font-semibold text-ground hover:bg-inversion">{hubCopy(locale).participate}</Link>}
                 {description && (
                   <p className="mb-6 break-words text-base leading-relaxed text-ink-dim sm:mb-8 sm:text-lg">{description}</p>
                 )}
 
                 <div className="flex flex-wrap gap-3">
-                  {event.registrationUrl && !isPast && (
+                  {event.registrationUrl && !isPast && !phase?.resources && (
                     <a
                       href={withUtm(event.registrationUrl, {
                         medium: 'cta',
@@ -551,7 +559,7 @@ export default function EventDetail({
                       {intl.t('events.register')} →
                     </a>
                   )}
-                  {(liveEvent || projectCount > 0) && (
+                  {((liveEvent && !liveEvent.hub) || projectCount > 0) && (
                     <Link
                       href="#projects"
                       className="hb-px inline-flex items-center px-6 py-3 text-base font-semibold bg-band-2 text-ink hover:bg-band-3 transition-colors focus-visible:outline-none focus-visible:ring-inset focus-visible:ring-2 focus-visible:ring-ink"
@@ -564,7 +572,7 @@ export default function EventDetail({
             </div>
 
             {event.imageUrl && (
-              <div className="order-2 min-w-0 lg:sticky lg:top-8">
+              <div className={activeHub && !phase?.upcoming ? 'order-2 hidden min-w-0 lg:sticky lg:top-8 lg:block' : 'order-2 min-w-0 lg:sticky lg:top-8'}>
                 <div className="hb-dither hb-px hb-px-shadow">
                   <Image
                     src={event.imageUrl}
@@ -584,6 +592,7 @@ export default function EventDetail({
       </div>
 
       <div className="mx-auto max-w-4xl px-6 lg:px-8">
+        {activeHub && participation && liveEvent?.hub && <EventHub slug={event.slug} locale={locale} ideas={liveEvent.hub.ideas} {...participation} />}
         {/* Relive this edition — long-form recap or vertical Shorts (self-hides if none) */}
         <RecapVideo
           recapVideoUrl={event.recapVideoUrl}
@@ -988,7 +997,7 @@ export default function EventDetail({
         )}
 
         {/* Bottom CTA — repeat register button when future + has registration link */}
-        {event.registrationUrl && !isPast && (
+        {event.registrationUrl && !isPast && !phase?.resources && (
           <div className="py-12 text-center">
             <p className="text-lg text-ink mb-4">{intl.t('signupCTA.description')}</p>
             <a

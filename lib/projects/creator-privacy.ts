@@ -28,6 +28,7 @@ export async function creatorPrivacyContext(
       linkedinUrl: liveProjects.linkedinUrl,
       hackers: liveProjects.hackers,
       visibility: liveProjects.visibility,
+      listingApproved: liveProjects.listingApproved,
     })
     .from(liveProjects)
   const visibility = await database.select().from(projectVisibility)
@@ -53,7 +54,7 @@ export async function creatorPrivacyContext(
       .map((project) => ({
         projectKey: `submitted:${project.eventSlug}:${project.slug}`,
         builders: projectHackers(project).map(projectBuilder),
-        visible: project.visibility === 'public',
+        visible: project.visibility === 'public' && project.listingApproved,
       })),
   ]
   const profiles = buildBuilderDirectory(entries)

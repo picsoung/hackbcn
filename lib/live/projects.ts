@@ -40,7 +40,11 @@ function countedProjectVisibility() {
 }
 
 function publicProjectVisibility() {
-  return and(eq(projects.visibility, 'public'), countedProjectVisibility())
+  return and(
+    eq(projects.visibility, 'public'),
+    eq(projects.listingApproved, true),
+    countedProjectVisibility(),
+  )
 }
 
 /** Aggregate participation only: private records never leave this query. */
@@ -166,7 +170,11 @@ export async function listAllProjects(): Promise<PublicProject[]> {
 /** Private directory source; the organiser caller must authorize before calling. */
 export async function listManagedProjects() {
   return getDb()
-    .select({ ...publicColumns, visibility: projects.visibility })
+    .select({
+      ...publicColumns,
+      visibility: projects.visibility,
+      listingApproved: projects.listingApproved,
+    })
     .from(projects)
     .where(
       and(
@@ -234,7 +242,11 @@ export async function getProjectManagementSource(
   )
     return null
   const [project] = await database
-    .select({ ...publicColumns, visibility: projects.visibility })
+    .select({
+      ...publicColumns,
+      visibility: projects.visibility,
+      listingApproved: projects.listingApproved,
+    })
     .from(projects)
     .where(and(eq(projects.eventSlug, eventSlug), eq(projects.slug, slug)))
     .limit(1)

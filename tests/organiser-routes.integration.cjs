@@ -304,7 +304,16 @@ async function main() {
   const url = new URL(process.env.TEST_DATABASE_URL || '')
   assert.ok(['127.0.0.1', 'localhost'].includes(url.hostname))
   assert.equal(url.pathname, '/hackbarna_test')
-  const port = 3101,
+  const eventTest = process.argv.includes('--event')
+  if (eventTest) {
+    require('./fixtures/gift-clock.cjs')
+    Object.assign(process.env, {
+      HACKBARNA_CONTACT_SYNC_ENABLED: 'false',
+      HACKBARNA_REVIEW_NOTIFICATIONS_ENABLED: 'false',
+      HACKBARNA_GIFT_LOVABLE: 'TEST-PERK',
+    })
+  }
+  const port = eventTest ? 3218 : 3101,
     origin = `http://127.0.0.1:${port}`
   const admin = {
     id: randomUUID(),
@@ -381,6 +390,9 @@ async function main() {
     server = spawn(
       process.execPath,
       [
+        ...(eventTest
+          ? ['--require', require.resolve('./fixtures/gift-clock.cjs')]
+          : []),
         'node_modules/next/dist/bin/next',
         'start',
         '--hostname',
@@ -407,6 +419,10 @@ async function main() {
       await new Promise((done) => setTimeout(done, 200))
     }
     assert.ok(ready, 'Production route server did not start')
+    if (eventTest) {
+      await require('./event-browser.cjs')(origin, tokens, pool, member)
+      return
+    }
     const read = (route, index = 0) =>
       fetch(origin + route, {
         headers: { Cookie: `hb_session=${tokens[index]}` },

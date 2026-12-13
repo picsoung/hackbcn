@@ -32,7 +32,7 @@ export async function POST(req: Request, { params }: Params) {
       { errors: { form: 'Unknown event.' } },
       { status: 404 },
     )
-  if (!event.open)
+  if (event.hub || !event.open)
     return NextResponse.json(
       { errors: { form: 'Submissions are closed.' } },
       { status: 403 },

@@ -1,4 +1,5 @@
 'use client'
+import { hubCopy } from '@/data/event-hub'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { organiserCopy } from '@/data/organiser'
@@ -55,7 +56,10 @@ export default function AdminProjectVisibility({
     <section className="mt-12 max-w-2xl border-t border-ink/15 pt-6">
       <h2 className="text-xl font-semibold">{copy.visibility}</h2>
       <p className="mt-3 text-sm text-ink-dim" role="status">
-        {copy[visibility]} · {ui.visibilityHelp}
+        {visibility === 'public' && !data.listingApproved
+          ? hubCopy(locale).held
+          : copy[visibility]}{' '}
+        · {ui.visibilityHelp}
       </p>
       {confirm ? (
         <div className="mt-4">
