@@ -99,3 +99,4 @@ jobs:
           node tests/project-tags-routes.integration.mjs http://127.0.0.1:3100
           node tests/project-awards-routes.integration.mjs http://127.0.0.1:3100
           node --conditions=react-server tests/organiser-routes.integration.cjs
+          node --conditions=react-server tests/organiser-routes.integration.cjs --event

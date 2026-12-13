@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import AuthShell from '@/app/components/auth/AuthShell'
+import EventBanner from '@/app/components/events/EventBanner'
 import AccountPanel from '@/app/components/auth/AccountPanel'
 import AccountWorkspace from '@/app/components/auth/AccountWorkspace'
 import { isProjectOrganiser } from '@/lib/projects/ownership'
@@ -66,6 +67,7 @@ export default async function AccountPage({
       active="profile"
       organiser={isProjectOrganiser(user)}
     >
+      <EventBanner locale={locale} />
       <AccountPanel
         user={user}
         profile={profile}

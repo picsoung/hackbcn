@@ -5,6 +5,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm'
 import { getDb } from '@/db'
 import {
   projectContent,
+  liveProjects,
   projectContentHistory,
   projectVisibility,
   creatorPrivacy,
@@ -24,6 +25,24 @@ import { validateProjectEdit, type ProjectEditContent } from './edit-content'
 import { assertProjectManager as membership } from './project-access'
 import { projectPrivacyOptions } from './privacy-store'
 
+// Approval allows listing but never changes the builder's visibility preference.
+async function allowListing(
+  tx: import('@/lib/live/event-store').Tx,
+  key: string,
+) {
+  const ref = projectReference(key)
+  if (ref?.kind === 'submitted')
+    await tx
+      .update(liveProjects)
+      .set({ listingApproved: true })
+      .where(
+        and(
+          eq(liveProjects.eventSlug, ref.event),
+          eq(liveProjects.slug, ref.slug),
+          eq(liveProjects.listingApproved, false),
+        ),
+      )
+}
 async function sourceContent(key: string): Promise<ProjectEditContent | null> {
   const ref = projectReference(key)
   const image = (await sourceProject(key, 'en'))?.card.image ?? ''
@@ -80,6 +99,7 @@ export async function projectEditor(
       hiddenFields: privacy?.hiddenFields ?? [],
       revision: privacy?.revision ?? 0,
     },
+    listingApproved: !('listingApproved' in source) || source.listingApproved,
     organiser: isProjectOrganiser(user),
     visibility:
       source.reference.kind === 'submitted'
@@ -156,6 +176,7 @@ export async function saveProjectEdit(
       status,
       actorId: user.id,
     })
+    if (status === 'approved') await allowListing(tx, ref.key)
     if (status === 'pending' && reviewNotificationSettings().enabled) {
       const baseline = state.approvedContent ?? (await sourceContent(ref.key))
       const labels = {
@@ -225,7 +246,11 @@ export async function projectEditsForReview(
         const source = await sourceProject(row.projectKey, locale),
           original = await sourceContent(row.projectKey)
         if (!source || !original || !row.currentContent) return null
+        const firstListing =
+          'listingApproved' in source && !source.listingApproved
         return {
+          firstListing,
+          credits: source.card.hackers.map((h) => h.name),
           key: row.projectKey,
           name: row.approvedContent?.name ?? source.card.name,
           eventName: source.card.eventName,
@@ -238,10 +263,12 @@ export async function projectEditsForReview(
               : (visibility.find((entry) => entry.projectKey === row.projectKey)
                   ?.visibility ?? source.visibility),
           revision: row.revision,
-          current: {
-            ...(row.approvedContent ?? original),
-            image: row.approvedContent?.image ?? original.image ?? '',
-          },
+          current: firstListing
+            ? { name: '', description: '', website: '', video: '', image: '' }
+            : {
+                ...(row.approvedContent ?? original),
+                image: row.approvedContent?.image ?? original.image ?? '',
+              },
           proposed: {
             ...row.currentContent,
             image:
@@ -319,6 +346,7 @@ export async function reviewProjectEdit(
       actorId: user.id,
       note: note.trim(),
     })
+    if (status === 'approved') await allowListing(tx, key)
     // Approval changes content only. It must never restore a hidden project.
     return { revision: next, status }
   })

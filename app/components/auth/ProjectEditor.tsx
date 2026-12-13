@@ -3,15 +3,11 @@
 import { useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import ImageUpload from './ImageUpload'
+import ProjectFields from './ProjectFields'
 import { accountMediaCopy } from '@/data/account-media'
 import { accountWorkspaceCopy } from '@/data/account-workspace'
 import { projectManagementCopy } from '@/data/project-management'
-import {
-  accountButton,
-  accountSecondary,
-  accountField,
-} from './ProjectManagement'
+import { accountButton, accountSecondary } from './ProjectManagement'
 import type { projectEditor } from '@/lib/projects/edit-store'
 import { organiserCopy } from '@/data/organiser'
 import AdminProjectVisibility from './AdminProjectVisibility'
@@ -108,84 +104,18 @@ export default function ProjectEditor({
             </p>
           </div>
         )}
-        <div className="space-y-6">
-          <label className="block text-sm font-medium">
-            {ui.name}
-            <input
-              name="name"
-              required
-              maxLength={160}
-              disabled={busy || uploading}
-              value={content.name}
-              onChange={(e) => {
-                setContent({ ...content, name: e.target.value })
-                setMessage('')
-              }}
-              className={accountField}
-            />
-          </label>
-          <label className="block text-sm font-medium">
-            {ui.description}
-            <textarea
-              name="description"
-              required
-              rows={5}
-              maxLength={2000}
-              disabled={busy || uploading}
-              value={content.description}
-              onChange={(e) => {
-                setContent({ ...content, description: e.target.value })
-                setMessage('')
-              }}
-              className={`${accountField} leading-relaxed`}
-            />
-          </label>
-          <fieldset className="border-t border-ink/15 pt-6">
-            <legend className="pr-4 text-base font-semibold">
-              {media.projectPicture}
-            </legend>
-            <ImageUpload
-              value={content.image ?? ''}
-              purpose="project"
-              project={data.project.key}
-              locale={locale}
-              disabled={busy}
-              onBusyChange={setUploading}
-              onChange={(image) => {
-                setContent({ ...content, image })
-                setMessage('')
-              }}
-            />
-          </fieldset>
-          <fieldset className="border-t border-ink/15 pt-6">
-            <legend className="pr-4 text-base font-semibold">
-              {ui.projectLinks}
-            </legend>
-            <div className="grid gap-6 sm:grid-cols-2">
-              {(['website', 'video'] as const).map((key) => (
-                <label key={key} className="block text-sm font-medium">
-                  {ui[key]}{' '}
-                  <span className="font-normal text-ink-dim">
-                    ({ui.optional})
-                  </span>
-                  <input
-                    name={key}
-                    type="url"
-                    maxLength={2048}
-                    disabled={busy || uploading}
-                    value={content[key]}
-                    placeholder="https://"
-                    onChange={(e) => {
-                      setContent({ ...content, [key]: e.target.value })
-                      setMessage('')
-                    }}
-                    className={accountField}
-                  />
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </div>
+        <ProjectFields
+          content={content}
+          onChange={(v) => {
+            setContent({ ...v, image: v.image ?? '' })
+            setMessage('')
+          }}
+          locale={locale}
+          project={data.project.key}
+          busy={busy}
+          uploading={uploading}
+          setUploading={setUploading}
+        />
         {!data.organiser && (
           <details className="mt-7 border-y border-ink/15 py-1">
             <summary className="cursor-pointer py-3 text-sm font-medium text-ink-dim">

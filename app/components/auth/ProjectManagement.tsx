@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { hubCopy } from '@/data/event-hub'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
@@ -19,10 +20,12 @@ export default function ProjectManagement({
   locale,
   initialProject = '',
   emailVerified,
+  hasDrafts = false,
 }: {
   data: AccountData
   locale: string
   initialProject?: string
+  hasDrafts?: boolean
   emailVerified: boolean
 }) {
   const router = useRouter(),
@@ -113,7 +116,13 @@ export default function ProjectManagement({
       {data.projects.length ? (
         <div className="border-t border-ink/15">
           {data.projects.map(
-            ({ project, visibility, revision, editStatus }) => (
+            ({
+              project,
+              visibility,
+              revision,
+              editStatus,
+              listingApproved,
+            }) => (
               <article
                 key={project.key}
                 className="border-b border-ink/15 py-6 sm:py-7"
@@ -152,7 +161,9 @@ export default function ProjectManagement({
                         ) : (
                           <Eye size={14} aria-hidden="true" />
                         )}
-                        {copy[visibility]}
+                        {visibility === 'public' && !listingApproved
+                          ? hubCopy(locale).held
+                          : copy[visibility]}
                       </span>
                     </div>
                     <p className="mt-2 line-clamp-2 max-w-2xl text-sm leading-relaxed text-ink-dim">
@@ -215,7 +226,7 @@ export default function ProjectManagement({
                             ? copy.hide
                             : copy.show}
                       </button>
-                      {visibility === 'public' && (
+                      {visibility === 'public' && listingApproved && (
                         <Link
                           href={project.href}
                           className="inline-flex min-h-11 items-center px-2 text-sm text-ink-dim underline underline-offset-4 hover:text-ink"
@@ -278,7 +289,7 @@ export default function ProjectManagement({
             {ui.visibilityHelp} {ui.teamHelp}
           </p>
         </div>
-      ) : (
+      ) : hasDrafts ? null : (
         <div className="border-y border-ink/15 py-9">
           <FolderOpen className="mb-4 h-8 w-8 text-accent" aria-hidden="true" />
           <h2 className="text-xl font-semibold">{ui.emptyTitle}</h2>

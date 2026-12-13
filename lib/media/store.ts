@@ -3,6 +3,7 @@ import { getStore } from '@netlify/blobs'
 import { and, eq, gt, sql } from 'drizzle-orm'
 import { getDb } from '@/db'
 import {
+  eventEntries,
   communityProfiles,
   identityAccounts,
   mediaAssets,
@@ -50,7 +51,18 @@ export async function canManageProjectImage(
         eq(projectClaims.status, 'verified'),
       ),
     )
-  return !!claim
+  if (claim) return true
+  const [draft] = await database
+    .select({ id: eventEntries.id })
+    .from(eventEntries)
+    .where(
+      and(
+        eq(eventEntries.accountId, user.id),
+        eq(eventEntries.projectKey, key),
+        sql`${eventEntries.submittedAt} IS NULL`,
+      ),
+    )
+  return !!draft
 }
 export async function reserveMedia(
   user: IdentityUser,
@@ -248,7 +260,12 @@ export async function discardMedia(user: IdentityUser, id: string) {
         })
         .from(projectContentHistory)
         .where(eq(projectContentHistory.projectKey, asset.projectKey))
+      const [draft] = await tx
+        .select({ data: eventEntries.draft })
+        .from(eventEntries)
+        .where(eq(eventEntries.projectKey, asset.projectKey))
       referenced ||= [
+        draft?.data?.image,
         state?.currentContent?.image,
         state?.approvedContent?.image,
         ...history.map((row) => row.image),

@@ -75,7 +75,7 @@ export default function EventProjectsSection({
                 Submit a project
               </Link>
             )}
-            {live && projects.length > 0 && (
+            {live && !live.hub && projects.length > 0 && (
               <Link
                 href={`/${locale}/events/${eventSlug}/leaderboard`}
                 className={`inline-flex min-h-11 items-center ${link} underline underline-offset-4`}
