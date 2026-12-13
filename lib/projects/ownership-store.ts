@@ -72,6 +72,7 @@ export async function sourceProject(
         reference,
         card: submittedProjectCard(source, locale, event),
         visibility: source.visibility,
+        listingApproved: source.listingApproved,
       }
     : null
 }
@@ -132,6 +133,8 @@ export async function accountProjects(user: IdentityUser, locale: string) {
               }
             : source.card,
           editStatus: edit?.status ?? null,
+          listingApproved:
+            !('listingApproved' in source) || source.listingApproved,
           visibility:
             source.reference.kind === 'archive'
               ? (setting?.visibility ?? source.visibility)

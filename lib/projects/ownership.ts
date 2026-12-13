@@ -76,7 +76,14 @@ export function isProjectOrganiser(
 
 export class ProjectAccessError extends Error {
   constructor(
-    public code: 'forbidden' | 'not_found' | 'conflict' | 'invalid' | 'limit',
+    public code:
+      | 'forbidden'
+      | 'not_found'
+      | 'conflict'
+      | 'invalid'
+      | 'limit'
+      | 'closed'
+      | 'demo_closed',
     public status: number,
   ) {
     super(code)

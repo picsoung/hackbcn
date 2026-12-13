@@ -33,7 +33,7 @@ export default function LeaderboardPage({
   params: { locale: string; slug: string }
 }) {
   const event = getLiveEvent(params.slug)
-  if (!event) notFound()
+  if (!event || event.hub) notFound()
   const base = `/${params.locale}/events/${event.slug}`
   const host =
     headers().get('x-forwarded-host') ??

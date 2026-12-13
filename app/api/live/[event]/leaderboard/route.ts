@@ -13,7 +13,8 @@ export async function GET(
   _req: Request,
   { params }: { params: { event: string } },
 ) {
-  if (!getLiveEvent(params.event))
+  const event = getLiveEvent(params.event)
+  if (!event || event.hub)
     return NextResponse.json({ error: 'Not found' }, { status: 404 })
   let list = await listProjects(params.event)
   if (list.some((p) => !p.category)) {

@@ -8,6 +8,7 @@ import {
 } from '@/lib/events-server'
 import { buildOgImagePath, formatOgDate } from '@/lib/og'
 import { getEventProjects } from '@/lib/project-catalog'
+import { publicWindow } from '@/lib/live/event-store'
 import { getLiveEvent } from '@/lib/live/config'
 import EventProjectsSection from '@/app/components/projects/EventProjectsSection'
 import { notFound, permanentRedirect } from 'next/navigation'
@@ -90,7 +91,11 @@ export default async function EventDetailPage({
     notFound()
   }
   const featured = getFeaturedUpcomingEvent()
-  const { projects, total } = await getEventProjects(params.locale, params.slug)
+  const live = getLiveEvent(params.slug)
+  const [{ projects, total }, timing] = await Promise.all([
+    getEventProjects(params.locale, params.slug),
+    live?.hub ? publicWindow(params.slug) : null,
+  ])
 
   return (
     <div
@@ -106,9 +111,12 @@ export default async function EventDetailPage({
           judges={data.judges}
           mentors={data.mentors}
           locale={params.locale}
+          participation={
+            timing ? { window: timing, now: Date.now() } : undefined
+          }
           projectCount={total}
           projectsSection={
-            total > 0 || getLiveEvent(params.slug) ? (
+            total > 0 || (live && !live.hub) ? (
               <EventProjectsSection
                 locale={params.locale}
                 eventSlug={params.slug}

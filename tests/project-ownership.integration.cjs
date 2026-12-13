@@ -1058,6 +1058,17 @@ async function main() {
     console.log(
       'PASS concurrent worker lease, global rate-limit cooldown, rotated destination cancellation, abandoned-lease recovery, permanent failures and dispatcher authentication',
     )
+    await require('./event-participation.cjs')({
+      database,
+      alice,
+      bob,
+      stranger,
+      organiser,
+      unverified,
+      signIn: (user) => {
+        sessionUser = user
+      },
+    })
   } finally {
     if (pool) await pool.end()
     await client.query('SET search_path TO public')

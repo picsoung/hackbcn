@@ -1,10 +1,12 @@
 import { notFound, redirect } from 'next/navigation'
+import SubmissionPage from '@/app/components/events/SubmissionPage'
 import LiveShell from '@/app/components/live/LiveShell'
 import SubmitForm from '@/app/components/live/SubmitForm'
 import { kicker } from '@/app/components/live/ui'
 import { getLiveEvent } from '@/lib/live/config'
 import { projectListPath } from '@/lib/project-seo'
 
+export const dynamic = 'force-dynamic'
 export function generateMetadata({ params }: { params: { slug: string } }) {
   const event = getLiveEvent(params.slug)
   return event
@@ -17,11 +19,21 @@ export function generateMetadata({ params }: { params: { slug: string } }) {
 
 export default function SubmitPage({
   params,
+  searchParams,
 }: {
+  searchParams: { draft?: string }
   params: { locale: string; slug: string }
 }) {
   const event = getLiveEvent(params.slug)
   if (!event) notFound()
+  if (event.hub)
+    return (
+      <SubmissionPage
+        slug={params.slug}
+        locale={params.locale}
+        id={searchParams.draft}
+      />
+    )
   const wallBase = `/${params.locale}/events/${event.slug}/projects`
   if (!event.open) redirect(projectListPath(params.locale, event.slug))
 

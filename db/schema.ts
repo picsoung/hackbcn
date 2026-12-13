@@ -1,3 +1,4 @@
+import type { EntryDraft } from '../lib/live/participation'
 import { sql } from 'drizzle-orm'
 import {
   boolean,
@@ -332,7 +333,7 @@ export const projectClaims = pgTable(
     message: text().notNull().default(''),
     reviewNote: text('review_note'),
     verificationMethod: text('verification_method').$type<
-      'email' | 'organiser'
+      'email' | 'organiser' | 'submission'
     >(),
     automaticBlocked: boolean('automatic_blocked').notNull().default(false),
     evidenceId: uuid('evidence_id').references(() => projectClaimEvidence.id, {
@@ -405,6 +406,7 @@ export const projectVisibilityAudit = pgTable(
 export const liveProjects = pgTable(
   'live_projects',
   {
+    listingApproved: boolean('listing_approved').notNull().default(true),
     id: serial().primaryKey(),
     eventSlug: text('event_slug').notNull(),
     slug: text().notNull(),
@@ -466,5 +468,80 @@ export const liveVotes = pgTable(
   (t) => [
     uniqueIndex('live_votes_project_voter_idx').on(t.projectId, t.voterId),
     index('live_votes_voter_idx').on(t.voterId),
+  ],
+)
+
+export const eventSettings = pgTable('event_settings', {
+  eventSlug: text('event_slug').primaryKey(),
+  enabled: boolean().notNull().default(true),
+  roomCode: text('room_code')
+    .notNull()
+    .default(sql`upper(substr(replace(gen_random_uuid()::text,'-',''),1,8))`),
+  closesAt: timestamp('closes_at', { withTimezone: true }),
+  revision: integer().notNull().default(0),
+})
+export const eventResources = pgTable(
+  'event_resources',
+  {
+    eventSlug: text('event_slug')
+      .notNull()
+      .references(() => eventSettings.eventSlug, { onDelete: 'cascade' }),
+    resource: text().notNull(),
+    value: text().notNull(),
+  },
+  (t) => [
+    uniqueIndex('event_resources_event_slug_resource_key').on(
+      t.eventSlug,
+      t.resource,
+    ),
+  ],
+)
+export const eventParticipants = pgTable(
+  'event_participants',
+  {
+    eventSlug: text('event_slug')
+      .notNull()
+      .references(() => eventSettings.eventSlug, { onDelete: 'cascade' }),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => identityAccounts.id, { onDelete: 'cascade' }),
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    attempts: integer().notNull().default(0),
+    attemptedAt: timestamp('attempted_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('event_participants_event_slug_account_id_key').on(
+      t.eventSlug,
+      t.accountId,
+    ),
+  ],
+)
+export const eventEntries = pgTable(
+  'event_entries',
+  {
+    id: uuid().primaryKey(),
+    eventSlug: text('event_slug')
+      .notNull()
+      .references(() => eventSettings.eventSlug, { onDelete: 'restrict' }),
+    accountId: uuid('account_id').references(() => identityAccounts.id, {
+      onDelete: 'set null',
+    }),
+    projectKey: text('project_key').notNull().unique(),
+    draft: jsonb().$type<EntryDraft>(),
+    revision: integer().notNull().default(0),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    demo: boolean().notNull().default(false),
+    presented: boolean().notNull().default(false),
+  },
+  (t) => [
+    index('event_entries_owner_idx').on(t.accountId, t.eventSlug),
+    index('event_entries_demo_idx').on(t.eventSlug, t.demo, t.submittedAt),
+    check(
+      'event_entries_check',
+      sql`(${t.submittedAt} IS NULL) = (${t.draft} IS NOT NULL)`,
+    ),
   ],
 )

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
+import { hubCopy } from '@/data/event-hub'
 import Link from 'next/link'
 import { projectReviewCopy, projectReviewDate } from '@/data/project-review'
 import {
@@ -125,7 +126,8 @@ export default function ProjectEditReview({
               <summary className="cursor-pointer py-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
                 <span className="text-lg font-semibold">{edit.name}</span>
                 <span className="mt-1 block text-sm text-ink-dim">
-                  {edit.eventName}
+                  {edit.eventName}{' '}
+                  {edit.firstListing && ' · ' + hubCopy(locale).first}
                 </span>
                 <span className="mt-2 block text-sm font-medium">
                   {changes.length
@@ -140,6 +142,11 @@ export default function ProjectEditReview({
                 <div className="flex flex-wrap items-start justify-between gap-4 pb-4 text-sm">
                   <div className="min-w-0">
                     <p className="break-words">
+                      {edit.firstListing && (
+                        <strong className="mb-2 block">
+                          {edit.credits.join(' · ')}
+                        </strong>
+                      )}
                       {review.submittedBy}:{' '}
                       <strong>
                         {edit.submittedBy.name ||
@@ -162,12 +169,14 @@ export default function ProjectEditReview({
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-x-5 gap-y-2">
-                    <Link
-                      href={edit.href}
-                      className="inline-flex min-h-11 items-center underline underline-offset-4"
-                    >
-                      {review.viewProject}
-                    </Link>
+                    {!edit.firstListing && edit.visibility === 'public' && (
+                      <Link
+                        href={edit.href}
+                        className="inline-flex min-h-11 items-center underline underline-offset-4"
+                      >
+                        {review.viewProject}
+                      </Link>
+                    )}
                     <Link
                       href={`/${locale}/account/projects/edit?project=${encodeURIComponent(edit.key)}`}
                       className="inline-flex min-h-11 items-center underline underline-offset-4"
