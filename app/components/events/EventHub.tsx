@@ -17,6 +17,7 @@ import {
   type EventWindow,
   type ParticipantInfo,
 } from '@/lib/live/participation'
+import { getLiveEvent } from '@/lib/live/config'
 import { eventRequest } from './participation-api'
 
 function Copy({
@@ -87,53 +88,59 @@ function Credit({
       <p className="text-sm font-semibold text-accent-alt">✓ {t.verified}</p>
     )
   return (
-    <form
-      className="ph-no-capture ph-mask space-y-3"
-      onSubmit={async (e) => {
-        e.preventDefault()
-        const code = new FormData(e.currentTarget).get('code')
-        setBusy(true)
-        setError('')
-        try {
-          const response = await eventRequest<ParticipantInfo>(slug, locale, {
-            action: 'unlock',
-            code,
-          })
-          if (!response.verified) setError(response.limited ? t.limit : t.wrong)
-          else if (availability(schedule, Date.now()).resources)
-            onUnlock(response)
-        } catch (err) {
-          setError((err as Error).message)
-        } finally {
-          setBusy(false)
-        }
-      }}
-    >
-      <p className="text-sm text-ink-dim">{t.roomHelp}</p>
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="min-w-0 flex-1 text-sm font-medium">
-          {t.room}
-          <input
-            required
-            maxLength={32}
-            type="text"
-            id="event-room-code"
-            name="code"
-            autoComplete="off"
-            autoCapitalize="characters"
-            className={accountField + ' scroll-mt-24 uppercase'}
-          />
-        </label>
-        <button disabled={busy} className={accountSecondary}>
-          {t.unlock}
-        </button>
-      </div>
-      {error && (
-        <p role="alert" className="text-sm text-accent">
-          {error}
-        </p>
-      )}
-    </form>
+    <details>
+      <summary className="cursor-pointer py-3 text-sm font-medium">
+        {t.venueCheckIn}
+      </summary>
+      <form
+        className="ph-no-capture ph-mask space-y-3"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          const code = new FormData(e.currentTarget).get('code')
+          setBusy(true)
+          setError('')
+          try {
+            const response = await eventRequest<ParticipantInfo>(slug, locale, {
+              action: 'unlock',
+              code,
+            })
+            if (!response.verified)
+              setError(response.limited ? t.limit : t.wrong)
+            else if (availability(schedule, Date.now()).resources)
+              onUnlock(response)
+          } catch (err) {
+            setError((err as Error).message)
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        <p className="text-sm text-ink-dim">{t.roomHelp}</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="min-w-0 flex-1 text-sm font-medium">
+            {t.room}
+            <input
+              required
+              maxLength={32}
+              type="text"
+              id="event-room-code"
+              name="code"
+              autoComplete="off"
+              autoCapitalize="characters"
+              className={accountField + ' scroll-mt-24 uppercase'}
+            />
+          </label>
+          <button disabled={busy} className={accountSecondary}>
+            {t.unlock}
+          </button>
+        </div>
+        {error && (
+          <p role="alert" className="text-sm text-accent">
+            {error}
+          </p>
+        )}
+      </form>
+    </details>
   )
 }
 
@@ -206,10 +213,18 @@ export default function EventHub({
   const signedOut = !loading && !user
   const signIn =
     '/' + locale + '/auth?next=' + encodeURIComponent(base + '#participate')
-  const perks = access.resources ? info?.perks : undefined
+  const lovable = getLiveEvent(slug)?.hub?.lovable
+  const directLovable = lovable?.access === 'member'
   const offerOpen = access.upcoming || access.resources
+  const perks = access.resources
+    ? info?.perks
+    : access.upcoming && directLovable
+      ? { lovable: info?.perks.lovable }
+      : undefined
   const missingLovable =
-    access.resources && info && !info.available.includes('lovable')
+    (access.resources || (directLovable && access.upcoming)) &&
+    info &&
+    !info.available.includes('lovable')
   function toolInfo(tool: 'lovable' | 'hanse') {
     const code = perks?.[tool]
     if (code) {
@@ -229,21 +244,23 @@ export default function EventHub({
     if (tool === 'lovable' && missingLovable)
       return <p className="text-ink-dim">{t.couponUnavailable}</p>
 
+    const direct = tool === 'lovable' && directLovable
     const action =
       'mr-5 inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4'
     return (
       <>
         <p className="mb-2 font-semibold">
-          {time(times.starts)} – {time(times.ends, false)} · {times.zone}
+          {direct ? t.offerEnds : time(times.starts) + ' –'}{' '}
+          {time(times.ends, false)} · {times.zone}
         </p>
-        <p className="text-ink-dim">{t.coupon}</p>
+        {!direct && <p className="text-ink-dim">{t.coupon}</p>}
         {signedOut && (
           <Link className={action} href={signIn}>
-            {t.signIn}
+            {direct ? t.signInCoupon : t.signIn}
           </Link>
         )}
         {user && !valid && <p>{t.verify}</p>}
-        {access.resources && info && !info.verified && (
+        {!direct && access.resources && info && !info.verified && (
           <a className={action} href="#event-room-code">
             {t.enterCode}
           </a>
@@ -326,7 +343,11 @@ export default function EventHub({
           {(['lovable', 'hanse'] as const).map((tool) => (
             <details
               key={tool}
-              open={Boolean(perks?.[tool])}
+              open={
+                tool === 'lovable' && directLovable
+                  ? offerOpen
+                  : Boolean(perks?.[tool])
+              }
               className="border-b border-ink/20 py-1"
             >
               <summary className="cursor-pointer py-3 font-semibold">
@@ -347,7 +368,7 @@ export default function EventHub({
                 <a
                   href={
                     tool === 'lovable'
-                      ? 'https://lovable.dev/'
+                      ? (lovable?.url ?? 'https://lovable.dev/')
                       : 'https://app.gethanse.eu/'
                   }
                   target="_blank"

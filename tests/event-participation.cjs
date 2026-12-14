@@ -168,10 +168,19 @@ module.exports = async function testParticipation({
     await assert.rejects(() => participantInfo(alice, slug, 'ROOM42'), {
       code: 'closed',
     })
+    assert.equal((await call(null, { action: 'access' })).status, 401)
+    assert.equal((await call(unverified, { action: 'access' })).status, 403)
+    const early = await participantInfo(alice, slug)
+    assert.deepEqual(early.perks, { lovable: 'secret-perk' })
+    assert.deepEqual(early.available, ['lovable'])
+    assert.equal(early.verified, false)
     inRoom()
     const guest = await call(alice, { action: 'access' })
     assert.match(guest.headers.get('cache-control'), /no-store/)
-    assert.doesNotMatch(await guest.text(), /secret-|ROOM42/)
+    const body = await guest.json()
+    assert.doesNotMatch(JSON.stringify(body), /secret-wifi|ROOM42/)
+    assert.deepEqual(body.perks, { lovable: 'secret-perk' })
+    assert.equal(body.verified, false)
     for (let n = 0; n < 6; n++)
       assert.equal((await participantInfo(bob, slug, 'bad')).verified, false)
     assert.equal((await participantInfo(bob, slug, 'ROOM42')).limited, true)
@@ -183,7 +192,12 @@ module.exports = async function testParticipation({
       (await participantInfo(alice, slug)).perks.lovable,
       'secret-perk',
     )
+    assert.deepEqual((await participantInfo(stranger, slug)).perks, {
+      lovable: 'secret-perk',
+    })
+    hub.lovable = undefined
     assert.deepEqual((await participantInfo(stranger, slug)).perks, {})
+    hub.lovable = original.lovable
     const saved = await saveEntry(alice, slug, first)
     assert.equal((await myEntries(alice, slug, true)).length, 1)
     assert.equal(await readEntry(bob, slug, first.id), null)

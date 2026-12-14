@@ -167,7 +167,7 @@ export async function participantInfo(
 ): Promise<ParticipantInfo> {
   requireMember(user)
   return getDb().transaction(async (tx) => {
-    const { row, window } = await lockedSettings(tx, slug)
+    const { event, row, window } = await lockedSettings(tx, slug)
     const now = new Date(),
       live = availability(window, now.getTime()).resources
     let limited = false
@@ -207,21 +207,25 @@ export async function participantInfo(
     const verified = await isAttending(tx, user, slug)
     const perks: Perks = {},
       available: ResourceName[] = []
-    if (live) {
+    // A member offer opens on sign-in. It never grants venue attendance.
+    const memberOffer =
+      event.hub.lovable?.access === 'member' && now.getTime() < window.ends
+    if (live || memberOffer) {
       const managed = managedLovable(slug)
       if (managed) {
         available.push('lovable')
-        if (verified) perks.lovable = managed
+        if (memberOffer || verified) perks.lovable = managed
       }
       for (const r of await tx
         .select()
         .from(eventResources)
         .where(eq(eventResources.eventSlug, slug))) {
         const name = resourceNames.find((key) => key === r.resource)
-        if (name && r.value) {
-          if (!available.includes(name)) available.push(name)
-          if (verified) perks[name] = r.value
-        }
+        if (!name || !r.value) continue
+        const direct = name === 'lovable' && memberOffer
+        if (!live && !direct) continue
+        if (!available.includes(name)) available.push(name)
+        if (direct || verified) perks[name] = r.value
       }
     }
     return {
