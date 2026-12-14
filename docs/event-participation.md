@@ -6,7 +6,7 @@ Use the public event page as the one entry point. For [Hack Your Gift](https://w
 
 1. Open [Admin → Events](https://www.hackbarna.com/en/account/admin/events?event=hack-your-gift-2026) on the production site. Expand **Attendee resources · Room code**. Each database generates its own code. Only show the room code at the venue. Keep the settings screen off the projector.
 2. Check the submission switch and hours. Enter any optional Hanse or Wi-Fi details. For Hack Your Gift, a blank Lovable field marked **✓ Netlify** uses the server's production offer. A nonempty organiser value overrides it. Leave secrets out of the repo, screenshots, QR and public event copy.
-3. At check-in, ask attendees to sign in with their existing HackBarna Digest account, then enter the room code on the event page. No guest-list upload is required. This proves knowledge of a shared code, not registration. Changing it only affects future check-ins. Six wrong attempts trigger a five-minute wait for that account.
+3. For Hack Your Gift, anyone signed in with a verified email sees the Lovable coupon in **Tools & credits** immediately, including before doors open. It expires at 22:00 Barcelona time. Only demos and on-site resources such as Wi-Fi require the separate check-in code from an organiser. Six wrong attempts trigger a five-minute wait for that account.
 
 ## During and after the event
 

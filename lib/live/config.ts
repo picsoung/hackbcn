@@ -21,6 +21,7 @@ export type LiveEvent = {
     endsAt: string
     demosAt: string
     zone: string
+    lovable?: { url: string; access: 'member' | 'check-in' }
     ideas: import('@/data/event-hub').Idea[]
   }
   /** Removed test entries stay out of public pages, including after an import replay. */
@@ -42,6 +43,7 @@ export const LIVE_EVENTS: Record<string, LiveEvent> = {
       endsAt: '2026-12-14T22:00:00+01:00',
       demosAt: '2026-12-14T20:15:00+01:00',
       zone: 'Europe/Madrid',
+      lovable: { url: 'https://go.nicolas.dev/aqmQJEq', access: 'member' },
       ideas: ['bingo', 'tickets', 'tio', 'quiz'],
     },
   },

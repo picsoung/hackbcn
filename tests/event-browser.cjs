@@ -101,9 +101,18 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
       assert.equal(response.status(), 200)
       const html = await response.text()
       assert.ok(!html.includes(room) && !html.includes('TEST-PERK'))
-      await page.locator('#participate a[href*="/auth?"]:visible').waitFor()
-      await lovable.locator('summary').click()
-      await lovable.getByText(/17:30.*22:00/).waitFor()
+      await lovable.locator('a[href*="/auth?"]').waitFor()
+      await lovable.getByText(/22:00/).waitFor()
+      assert.equal(
+        await lovable.locator('a[href="#event-room-code"]').count(),
+        0,
+      )
+      assert.equal(
+        await lovable
+          .getByRole('link', { name: 'Lovable', exact: true })
+          .getAttribute('href'),
+        'https://go.nicolas.dev/aqmQJEq',
+      )
       if (locale === 'en') await lovable.getByText('100 free credits').waitFor()
       const login = lovable.locator('a[href*="/auth?"]')
       assert.equal(
@@ -117,32 +126,14 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
     }
     await signIn(1)
     await page.goto(origin + path + '#participate')
-    await hub.locator('[name=code]').waitFor()
-    await lovable.locator('summary').click()
-    if (process.env.HACKBARNA_EVENT_SCREENSHOTS)
-      await hub.screenshot({
-        path: process.env.HACKBARNA_EVENT_SCREENSHOTS + '/before-unlock.png',
-      })
-    const enterCode = lovable.getByRole('link', { name: 'Enter room code' })
-    await enterCode.waitFor()
+    // The coupon must be visible without entering a venue code or opening a panel.
+    await lovable.getByText('TEST-PERK', { exact: true }).waitFor()
+    assert.equal(await hub.locator('[name=code]').isVisible(), false)
+    assert.equal(await hub.getByText(/Checked in/).count(), 0)
     await showTime('2026-12-14T17:29:00+01:00')
-    await enterCode.waitFor({ state: 'detached' })
-    await lovable.getByText(/17:30.*22:00/).waitFor()
-    assert.equal(await hub.locator('[name=code]').count(), 0)
+    await hub.locator('[name=code]').waitFor({ state: 'detached' })
+    await lovable.getByText('TEST-PERK', { exact: true }).waitFor()
     await showTime('2026-12-14T18:00:00+01:00')
-    await enterCode.click()
-    assert.equal(
-      await page.evaluate(() => document.activeElement.id),
-      'event-room-code',
-    )
-    // A check-in from the room form must reveal the code even if the offer was closed.
-    await lovable.locator('summary').click()
-    assert.equal(await lovable.evaluate((details) => details.open), false)
-    await hub.locator('[name=code]').fill(room)
-    assert.ok(!(await page.content()).includes('TEST-PERK'))
-    await hub.getByRole('button', { name: 'Unlock' }).click()
-    await hub.getByText('Checked in', { exact: false }).first().waitFor()
-    await lovable.getByText(/Coupon ready/).waitFor()
     await lovable
       .locator('.ph-mask.ph-no-capture')
       .getByText('TEST-PERK', { exact: true })
@@ -159,7 +150,13 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
     )
     await page.reload()
     await lovable.getByText('TEST-PERK', { exact: true }).waitFor()
-    assert.equal(await enterCode.count(), 0)
+    await hub
+      .locator('summary')
+      .filter({ hasText: 'Check in for demos' })
+      .click()
+    await hub.locator('[name=code]').fill(room)
+    await hub.getByRole('button', { name: 'Unlock' }).click()
+    await hub.getByText('Checked in', { exact: false }).first().waitFor()
     if (process.env.HACKBARNA_EVENT_SCREENSHOTS)
       await hub.screenshot({
         path: process.env.HACKBARNA_EVENT_SCREENSHOTS + '/hub.png',

@@ -91,11 +91,23 @@ const lines = {
     'Codi de la sala',
     'Code de la salle',
   ],
+  signInCoupon: [
+    'Sign in to see the coupon',
+    'Entra para ver el cupón',
+    'Entra per veure el cupó',
+    'Se connecter pour voir le coupon',
+  ],
+  venueCheckIn: [
+    'Check in for demos and venue access',
+    'Confirma tu asistencia para las demos y los servicios del recinto',
+    'Confirma l’assistència per a les demos i els serveis del recinte',
+    'Confirmer ma présence pour les démos et les services sur place',
+  ],
   roomHelp: [
-    'Use the code shown at check-in to unlock attendee perks and request a demo.',
-    'Usa el código de la entrada para acceder a las ventajas y pedir una demo.',
-    'Fes servir el codi de l’entrada per accedir als avantatges i demanar una demo.',
-    'Utilisez le code à l’accueil pour accéder aux offres et demander une démo.',
+    'Ask an organiser at the venue for this code to request a demo or access on-site resources.',
+    'Pide el código a la organización para solicitar una demo o acceder a los recursos del recinto.',
+    'Demana el codi a l’organització per sol·licitar una demo o accedir als recursos del recinte.',
+    'Demandez le code à l’accueil pour proposer une démo ou accéder aux ressources sur place.',
   ],
   unlock: ['Unlock', 'Desbloquear', 'Desbloqueja', 'Débloquer'],
   wrong: [
