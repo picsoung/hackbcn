@@ -12,7 +12,11 @@ module.exports = async function testParticipation({
 }) {
   const slug = 'hack-your-gift-2026'
   const { getLiveEvent } = require('../lib/live/config.ts')
-  const { eventWindow, availability } = require('../lib/live/participation.ts')
+  const {
+    eventWindow,
+    availability,
+    groupAccountEvents,
+  } = require('../lib/live/participation.ts')
   const hub = getLiveEvent(slug).hub
   const event = eventWindow(hub, { enabled: true, closesAt: null })
   assert.equal(new Date(event.closes).toISOString(), '2026-12-15T21:00:00.000Z')
@@ -27,7 +31,36 @@ module.exports = async function testParticipation({
     availability({ ...event, enabled: false }, event.starts).submissions,
     false,
   )
+  const open = { timing: event }
+  const earlier = { timing: { ...event, closes: event.ends } }
+  const future = {
+    timing: {
+      ...event,
+      starts: event.closes + 10,
+      ends: event.closes + 200,
+      closes: event.closes + 300,
+    },
+  }
+  const paused = { timing: { ...event, enabled: false } }
+  assert.deepEqual(groupAccountEvents([future, open], event.starts - 1), {
+    active: [],
+    upcoming: [open, future],
+  })
+  assert.deepEqual(groupAccountEvents([open, future, earlier], event.starts), {
+    active: [earlier, open],
+    upcoming: [future],
+  })
+  assert.deepEqual(groupAccountEvents([open, earlier, paused], event.ends), {
+    active: [open],
+    upcoming: [],
+  })
+  assert.deepEqual(groupAccountEvents([open], event.closes), {
+    active: [],
+    upcoming: [],
+  })
+  assert.deepEqual(groupAccountEvents([paused], event.starts).active, [paused])
   const {
+    accountEvents,
     participantInfo,
     eventAdmin,
     updateEvent,
@@ -117,6 +150,10 @@ module.exports = async function testParticipation({
       enabled: true,
     }
     await updateEvent(organiser, slug, settings)
+    const listed = (await accountEvents()).find((row) => row.slug === slug)
+    assert.equal(listed.name, getLiveEvent(slug).name)
+    assert.equal(listed.timing.closes, Date.parse(hub.endsAt) + 86400000)
+    assert.ok(!JSON.stringify(listed).includes(settings.roomCode))
     await assert.rejects(() => updateEvent(organiser, slug, settings), {
       status: 409,
     })

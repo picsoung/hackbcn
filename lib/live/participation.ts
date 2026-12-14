@@ -40,6 +40,24 @@ export function availability(window: EventWindow, now: number) {
     archived: now >= Math.max(window.closes, window.ends),
   }
 }
+// Keep accepting projects after the event ends. A paused event can still offer
+// check-in during the event, but must never show a link to create a project.
+export function groupAccountEvents<T extends { timing: EventWindow }>(
+  events: T[],
+  now: number,
+) {
+  const active: T[] = [],
+    upcoming: T[] = []
+  for (const event of events) {
+    const state = availability(event.timing, now)
+    if (state.submissions || state.resources) active.push(event)
+    else if (state.upcoming) upcoming.push(event)
+  }
+  active.sort((a, b) => a.timing.closes - b.timing.closes)
+  upcoming.sort((a, b) => a.timing.starts - b.timing.starts)
+  return { active, upcoming }
+}
+
 export function eventTime(
   at: number,
   locale: string,
@@ -59,6 +77,7 @@ export type ResourceName = (typeof resourceNames)[number]
 export type Perks = Partial<Record<ResourceName, string>>
 export type EntryLink = {
   id: string
+  eventSlug: string
   name: string
   projectKey: string
   submitted: boolean

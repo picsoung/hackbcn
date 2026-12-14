@@ -1,6 +1,6 @@
 # Running an event on HackBarna
 
-Use the public event page as the one entry point. For [Hack Your Gift](https://www.hackbarna.com/en/events/hack-your-gift-2026#participate), share the link or its QR at the door. The event also appears on Account and My projects while participation is open. The site supports en, es, ca and fr.
+Use the public event page as the one entry point. For [Hack Your Gift](https://www.hackbarna.com/en/events/hack-your-gift-2026#participate), share the link or its QR at the door. My projects shows upcoming events with their opening times. Once submissions open, verified builders can start a new project for each active event or continue a saved draft. The Account page also links to active events. The site supports en, es, ca and fr.
 
 ## Before the doors open
 
