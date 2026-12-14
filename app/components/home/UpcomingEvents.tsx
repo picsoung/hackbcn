@@ -20,7 +20,7 @@ export default function UpcomingEvents({ events }: { events: HomeEvent[] }) {
         >
           {intl.t('home.upcoming.title')}
         </h2>
-        <ul className="grid grid-cols-2 gap-4 lg:grid-cols-3 lg:gap-6">
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
           {events.map((event) => (
             <li key={event.slug} className="min-w-0">
               <HomeEventCard event={event} upcoming />

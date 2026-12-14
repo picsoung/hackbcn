@@ -38,25 +38,128 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
         ),
         'horizontal overflow at ' + new URL(page.url()).pathname,
       )
+    const showTime = async (iso) => {
+      await page.clock.setFixedTime(new Date(iso))
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    }
+    const hub = page.locator('#participate')
+    const lovable = hub.locator('details').filter({ hasText: 'Lovable' })
+    const hero = page.locator('main section').first()
+    const card = page
+      .locator('#upcoming-events article')
+      .filter({ hasText: 'Hack Your Gift' })
     for (const locale of ['en', 'es', 'ca', 'fr']) {
-      const response = await page.goto(
-        origin + '/' + locale + '/events/' + slug + '#participate',
-      )
+      const localizedPath = '/' + locale + '/events/' + slug
+      const labels = require('../i18n/' + locale + '.json')
+      const home = await page.goto(origin + '/' + locale)
+      assert.equal(home.status(), 200)
+      for (const [area, placement] of [
+        [hero, 'hero'],
+        [card, 'upcoming'],
+      ]) {
+        const details = area.getByRole('link', {
+          name: labels['events.viewDetails'],
+        })
+        const register = area.getByRole('link', {
+          name: labels['events.register'],
+        })
+        await details.waitFor()
+        assert.equal(await details.getAttribute('href'), localizedPath)
+        assert.equal(await register.getAttribute('target'), '_blank')
+        const url = new URL(await register.getAttribute('href'))
+        assert.equal(url.origin + url.pathname, 'https://luma.com/yhqk9e81')
+        assert.equal(
+          url.searchParams.get('utm_content'),
+          'register-home-' + placement,
+        )
+        await register.click({ trial: true })
+        await details.click({ trial: true })
+        if (locale === 'en' && process.env.HACKBARNA_EVENT_SCREENSHOTS)
+          await area.screenshot({
+            path:
+              process.env.HACKBARNA_EVENT_SCREENSHOTS +
+              '/home-' +
+              placement +
+              '.png',
+            animations: 'disabled',
+          })
+      }
+      await mobile()
+      if (locale === 'en') {
+        // Tap the middle of the poster, outside the visible action buttons.
+        const poster = card.locator('img')
+        await poster.scrollIntoViewIfNeeded()
+        const box = await poster.boundingBox()
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+        await page.waitForURL(origin + localizedPath)
+        await hub.waitFor()
+      }
+      const response =
+        locale === 'en'
+          ? await page.reload()
+          : await page.goto(origin + localizedPath)
       assert.equal(response.status(), 200)
       const html = await response.text()
       assert.ok(!html.includes(room) && !html.includes('TEST-PERK'))
-      await page.locator('#participate a[href*="/auth?"]').waitFor()
+      await page.locator('#participate a[href*="/auth?"]:visible').waitFor()
+      await lovable.locator('summary').click()
+      await lovable.getByText(/17:30.*22:00/).waitFor()
+      if (locale === 'en') await lovable.getByText('100 free credits').waitFor()
+      const login = lovable.locator('a[href*="/auth?"]')
+      assert.equal(
+        new URL(await login.getAttribute('href'), origin).searchParams.get(
+          'next',
+        ),
+        localizedPath + '#participate',
+      )
+      assert.ok(!(await page.content()).includes('TEST-PERK'))
       await mobile()
     }
     await signIn(1)
     await page.goto(origin + path + '#participate')
-    const hub = page.locator('#participate')
+    await hub.locator('[name=code]').waitFor()
+    await lovable.locator('summary').click()
+    if (process.env.HACKBARNA_EVENT_SCREENSHOTS)
+      await hub.screenshot({
+        path: process.env.HACKBARNA_EVENT_SCREENSHOTS + '/before-unlock.png',
+      })
+    const enterCode = lovable.getByRole('link', { name: 'Enter room code' })
+    await enterCode.waitFor()
+    await showTime('2026-12-14T17:29:00+01:00')
+    await enterCode.waitFor({ state: 'detached' })
+    await lovable.getByText(/17:30.*22:00/).waitFor()
+    assert.equal(await hub.locator('[name=code]').count(), 0)
+    await showTime('2026-12-14T18:00:00+01:00')
+    await enterCode.click()
+    assert.equal(
+      await page.evaluate(() => document.activeElement.id),
+      'event-room-code',
+    )
+    // A check-in from the room form must reveal the code even if the offer was closed.
+    await lovable.locator('summary').click()
+    assert.equal(await lovable.evaluate((details) => details.open), false)
     await hub.locator('[name=code]').fill(room)
     assert.ok(!(await page.content()).includes('TEST-PERK'))
     await hub.getByRole('button', { name: 'Unlock' }).click()
     await hub.getByText('Checked in', { exact: false }).first().waitFor()
-    await hub.locator('summary').filter({ hasText: 'Lovable' }).click()
-    await hub.getByText('TEST-PERK', { exact: true }).waitFor()
+    await lovable.getByText(/Coupon ready/).waitFor()
+    await lovable
+      .locator('.ph-mask.ph-no-capture')
+      .getByText('TEST-PERK', { exact: true })
+      .waitFor()
+    await lovable.getByText(/Redeem by 22:00/).waitFor()
+    await context.grantPermissions(['clipboard-write', 'clipboard-read'], {
+      origin,
+    })
+    await lovable.getByRole('button', { name: 'Copy', exact: true }).click()
+    await lovable.getByRole('button', { name: 'Copied', exact: true }).waitFor()
+    assert.equal(
+      await page.evaluate(() => navigator.clipboard.readText()),
+      'TEST-PERK',
+    )
+    await page.reload()
+    await lovable.getByText('TEST-PERK', { exact: true }).waitFor()
+    assert.equal(await enterCode.count(), 0)
     if (process.env.HACKBARNA_EVENT_SCREENSHOTS)
       await hub.screenshot({
         path: process.env.HACKBARNA_EVENT_SCREENSHOTS + '/hub.png',
@@ -79,10 +182,15 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
           path: process.env.HACKBARNA_EVENT_SCREENSHOTS + '/' + name + '.png',
         })
     }
-    const showTime = async (iso) => {
-      await page.clock.setFixedTime(new Date(iso))
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-    }
+    await showTime('2026-12-14T22:00:00+01:00')
+    await lovable
+      .getByText('This offer has ended.')
+      .waitFor({ state: 'attached' })
+    await lovable.locator('summary').click()
+    await lovable.getByText('This offer has ended.').waitFor()
+    assert.ok(!(await page.content()).includes('TEST-PERK'))
+    await hub.getByRole('link', { name: 'Submit your hack' }).waitFor()
+    await showTime('2026-12-14T18:00:00+01:00')
     await page.goto(projects)
     await page
       .locator('a[href="/en/account"]')
