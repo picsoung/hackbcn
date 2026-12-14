@@ -150,13 +150,7 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
     )
     await page.reload()
     await lovable.getByText('TEST-PERK', { exact: true }).waitFor()
-    await hub
-      .locator('summary')
-      .filter({ hasText: 'Check in for demos' })
-      .click()
-    await hub.locator('[name=code]').fill(room)
-    await hub.getByRole('button', { name: 'Unlock' }).click()
-    await hub.getByText('Checked in', { exact: false }).first().waitFor()
+    assert.equal(await hub.locator('[name=code]').count(), 0)
     if (process.env.HACKBARNA_EVENT_SCREENSHOTS)
       await hub.screenshot({
         path: process.env.HACKBARNA_EVENT_SCREENSHOTS + '/hub.png',
@@ -241,6 +235,10 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
     await page.waitForSelector('input[name=name]:enabled')
     assert.equal(await page.inputValue('input[name=name]'), title)
     await mobile()
+    assert.equal(
+      await page.getByText(/room code|check in on the event page/i).count(),
+      0,
+    )
     await page.getByRole('checkbox', { name: /demo at/ }).check()
     const publish = page.getByRole('checkbox', { name: /List this project/ })
     assert.equal(await publish.isChecked(), false)

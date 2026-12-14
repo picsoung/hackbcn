@@ -257,11 +257,14 @@ module.exports = async function testParticipation({
         }),
       { code: 'invalid' },
     )
+    assert.equal(hub.demoAccess, 'member')
+    delete hub.demoAccess
     await assert.rejects(
       () =>
         saveEntry(stranger, slug, { ...submit, id: randomUUID(), revision: 0 }),
       { code: 'forbidden' },
     )
+    hub.demoAccess = original.demoAccess
     hub.demosAt = iso(-1000)
     await assert.rejects(() => saveEntry(alice, slug, submit), {
       code: 'demo_closed',

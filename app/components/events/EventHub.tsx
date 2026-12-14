@@ -213,8 +213,12 @@ export default function EventHub({
   const signedOut = !loading && !user
   const signIn =
     '/' + locale + '/auth?next=' + encodeURIComponent(base + '#participate')
-  const lovable = getLiveEvent(slug)?.hub?.lovable
+  const hub = getLiveEvent(slug)?.hub
+  const lovable = hub?.lovable
   const directLovable = lovable?.access === 'member'
+  const needsCheckIn =
+    (access.demos && hub?.demoAccess !== 'member') ||
+    info?.available.some((name) => name !== 'lovable' || !directLovable)
   const offerOpen = access.upcoming || access.resources
   const perks = access.resources
     ? info?.perks
@@ -294,7 +298,7 @@ export default function EventHub({
           {user && !valid && <p>{t.verify}</p>}
           {user && valid && (
             <>
-              {access.resources && info && (
+              {access.resources && needsCheckIn && info && (
                 <Credit
                   key={valid}
                   info={info}

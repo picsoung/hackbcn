@@ -6,7 +6,7 @@ import { getCommunityProfile } from '@/lib/community/profile-store'
 import { hubCopy } from '@/data/event-hub'
 import { availability, editPath, eventTime } from '@/lib/live/participation'
 import { readEntry } from '@/lib/live/entries'
-import { publicWindow, isAttending } from '@/lib/live/event-store'
+import { publicWindow, canRequestDemo } from '@/lib/live/event-store'
 import { getDb } from '@/db'
 import AuthShell from '../auth/AuthShell'
 import SubmitHack from './SubmitHack'
@@ -62,9 +62,9 @@ export default async function SubmissionPage({
   const entry = id ? await readEntry(user, slug, id) : null
   if (id && !entry) notFound()
   if (entry?.submittedAt) redirect(editPath(locale, entry.projectKey))
-  const [profile, verified] = await Promise.all([
+  const [profile, demoEligible] = await Promise.all([
     getCommunityProfile(user),
-    isAttending(getDb(), user, slug),
+    canRequestDemo(getDb(), user, slug),
   ])
   const name = profile.displayName
   const initial = entry?.draft ?? {
@@ -93,7 +93,7 @@ export default async function SubmissionPage({
         schedule={timing}
         now={now}
         initial={initial}
-        verified={verified}
+        demoEligible={demoEligible}
       />
     </AuthShell>
   )
