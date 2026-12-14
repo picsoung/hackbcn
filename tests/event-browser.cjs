@@ -254,6 +254,8 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
       .getByRole('button', { name: 'Submit your hack', exact: true })
       .click()
     await page.getByRole('heading', { name: 'Project submitted' }).waitFor()
+    const deadline = /without another review until .*22:00.*Europe\/Madrid/
+    await page.getByText(deadline).waitFor()
     await mobile()
     const entries = await pool.query(
       'SELECT demo,project_key FROM event_entries WHERE account_id=$1 AND submitted_at IS NOT NULL',
@@ -265,6 +267,28 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
     const response = await fetch(origin + '/api/live/' + slug + '/projects')
     assert.equal(response.status, 200)
     assert.ok(!(await response.text()).includes(title))
+    await page.getByRole('link', { name: 'Edit project', exact: true }).click()
+    await page.getByText(deadline).waitFor()
+    const save = page.getByRole('button', { name: 'Save changes', exact: true })
+    const review = page.getByRole('button', {
+      name: 'Send for review',
+      exact: true,
+    })
+    assert.equal(await review.count(), 0)
+    await page.fill(
+      'textarea[name=description]',
+      'A puzzle for the whole family.',
+    )
+    await save.click()
+    await page
+      .getByText(/Saved\. Organisers will review the latest version/)
+      .waitFor()
+    assert.ok(
+      !(
+        await (await fetch(origin + '/api/live/' + slug + '/projects')).text()
+      ).includes(title),
+    )
+    await mobile()
     await page.goto(projects)
     await page.getByText(title, { exact: true }).first().waitFor()
     await newProject.waitFor()
@@ -276,6 +300,21 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
       await page.goto(origin + '/' + locale + '/account/projects')
       await page
         .locator('a[href="/' + locale + '/events/' + slug + '/submit"]')
+        .waitFor()
+      await mobile()
+      await page.goto(
+        origin +
+          '/' +
+          locale +
+          '/account/projects/edit?project=' +
+          encodeURIComponent(project),
+      )
+      const { organiserCopy } = require('../data/organiser.ts')
+      await page.getByText(/22:00.*Europe\/Madrid/).waitFor()
+      await page
+        .locator('form button[type=submit]')
+        .filter({ hasText: organiserCopy(locale).save })
+        .first()
         .waitFor()
       await mobile()
     }
@@ -297,9 +336,35 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
       origin + '/en/account/review?project=' + encodeURIComponent(project),
     )
     await page.getByText(title, { exact: false }).first().waitFor()
+    const approval = await context.request.post(
+      origin + '/api/account/projects/content',
+      {
+        headers: { origin },
+        data: { project, revision: 2, decision: 'approve', note: '' },
+      },
+    )
+    assert.equal(approval.status(), 200)
+    await signIn(1)
+    await page.goto(projects + '/edit?project=' + encodeURIComponent(project))
+    await page.getByText(deadline).waitFor()
+    const updated = title + ' updated'
+    await page.fill('input[name=name]', updated)
+    await save.click()
+    await page.getByText(/Changes saved\. Your visibility/).waitFor()
+    const list = await (
+      await fetch(origin + '/api/live/' + slug + '/projects')
+    ).json()
+    assert.ok(list.some((entry) => entry.name === updated))
+    await showTime('2026-12-15T21:59:59+01:00')
+    await save.waitFor()
+    await showTime('2026-12-15T22:00:00+01:00')
+    await review.waitFor()
+    assert.equal(await save.count(), 0)
+    assert.equal(await page.getByText(deadline).count(), 0)
+    await mobile()
     assert.deepEqual(errors, [])
     console.log(
-      'PASS mobile event, language routes, private perks, draft recovery, submission, demo queue and review',
+      'PASS mobile event, language routes, private perks, draft recovery, submission, demo queue, first review, instant edits and deadline switch',
     )
   } finally {
     await browser.close()

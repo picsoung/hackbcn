@@ -75,7 +75,7 @@ export default function ImageUpload({
       }
       if (result.url !== value) discard(value)
       onChange(result.url)
-      setMessage(purpose === 'avatar' ? copy.ready : copy.projectReady)
+      setMessage(copy.ready)
     } catch (error) {
       setFailed(true)
       setMessage(error instanceof Error ? error.message : copy.error)

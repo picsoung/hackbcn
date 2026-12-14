@@ -6,6 +6,8 @@ An alert is queued when a verified builder submits project details or a picture 
 
 Profile edits, upload staging, voting and immediate Hide/Show actions require no review and generate no alerts. Exact event-email claims verified automatically also generate none. Repeating an existing pending claim does not create more alerts. Resubmission after rejection starts a new review request.
 
+During the submission window, editing a project awaiting first approval updates its queued alert to the latest revision. It does not repeat an alert already sent. Edits to approved submissions take effect immediately and generate no alerts. Pausing or closing submissions restores normal edit alerts.
+
 ## Delivery
 
 The outbox row is inserted in the same database transaction as the edit/claim. Provider outages never undo a successfully saved edit. The Netlify scheduled function invokes a secret-protected Next endpoint every five minutes, allowing the notification database logic to remain inside Next’s server runtime.

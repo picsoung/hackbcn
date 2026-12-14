@@ -65,6 +65,7 @@ module.exports = async function testParticipation({
     eventAdmin,
     updateEvent,
     myEntries,
+    openEditWindow,
   } = require('../lib/live/event-store.ts')
   const {
     saveEntry,
@@ -79,6 +80,7 @@ module.exports = async function testParticipation({
     exportShareable,
   } = require('../lib/live/projects.ts')
   const {
+    projectEditor,
     reviewProjectEdit,
     projectEditsForReview,
     saveProjectEdit,
@@ -91,6 +93,7 @@ module.exports = async function testParticipation({
   const {
     eventSettings,
     projectClaims,
+    projectContentHistory,
     liveProjects,
     reviewNotifications,
     mediaAssets,
@@ -199,6 +202,10 @@ module.exports = async function testParticipation({
     assert.deepEqual((await participantInfo(stranger, slug)).perks, {})
     hub.lovable = original.lovable
     const saved = await saveEntry(alice, slug, first)
+    const { projectReference } = require('../lib/projects/ownership.ts')
+    for (const key of [saved.projectKey, 'submitted:' + slug + ':imported']) {
+      assert.equal(await openEditWindow(database, projectReference(key)), null)
+    }
     assert.equal((await myEntries(alice, slug, true)).length, 1)
     assert.equal(await readEntry(bob, slug, first.id), null)
     assert.equal(await canManageProjectImage(alice, saved.projectKey), true)
@@ -356,18 +363,114 @@ module.exports = async function testParticipation({
     assert.equal(published.voteCount, 0)
     assert(!JSON.stringify(published).includes(alice.email))
     assert.equal((await exportShareable(slug)).length, 0)
+    const alerts = (projectKey) =>
+      database
+        .select()
+        .from(reviewNotifications)
+        .where(eq(reviewNotifications.projectKey, projectKey))
+    const before = (await alerts(key)).length
+    const editor = await projectEditor(alice, key, 'en')
+    assert.deepEqual(editor.editWindow, {
+      closes: listed.timing.closes,
+      zone: hub.zone,
+    })
+    const update = {
+      ...editor.content,
+      name: 'Updated gift',
+      website: 'https://example.org/demo',
+    }
+    // A name on the team is not an ownership claim.
+    for (const other of [bob, stranger, unverified])
+      await assert.rejects(() => saveProjectEdit(other, key, 4, update), {
+        status: 403,
+      })
+    await assert.rejects(
+      () =>
+        saveProjectEdit(alice, key, 4, {
+          ...update,
+          website: 'javascript:alert(1)',
+        }),
+      { status: 422 },
+    )
+    assert.deepEqual(await saveProjectEdit(alice, key, 4, update), {
+      revision: 5,
+      status: 'approved',
+    })
+    assert.equal((await getPublicProject(slug, short)).url, update.website)
+    assert.equal((await listProjects(slug))[0].name, update.name)
+    assert.equal((await alerts(key)).length, before)
+    assert.ok(
+      !(await projectEditsForReview(organiser, 'en')).some(
+        (r) => r.key === key,
+      ),
+    )
+    await assert.rejects(() => saveProjectEdit(alice, key, 4, update), {
+      status: 409,
+    })
+    await database.insert(projectClaims).values({
+      projectKey: key,
+      accountId: bob.id,
+      status: 'verified',
+      verificationMethod: 'organiser',
+    })
     const privateEntry = await saveEntry(bob, slug, {
       ...first,
       id: randomUUID(),
       action: 'submit',
       draft: { ...draft, credit: 'Bob', teammates: [], publish: false },
     })
-    await reviewProjectEdit(
-      organiser,
-      privateEntry.projectKey,
-      1,
-      'approve',
-      '',
+    // An edit replaces the submission in its existing first review. It cannot
+    // grant publication or send private data in a new alert.
+    const privateKey = privateEntry.projectKey
+    const privateEdit = { ...update, name: 'Private new name' }
+    assert.equal(
+      (await saveProjectEdit(bob, privateKey, 1, privateEdit)).status,
+      'pending',
+    )
+    const privateAlerts = await alerts(privateKey)
+    assert.equal(privateAlerts.length, 1)
+    assert.equal(privateAlerts[0].revision, 2)
+    assert.equal(privateAlerts[0].payload.project, 'Private submission')
+    assert.equal(
+      (await accountProjects(bob, 'en')).projects.find(
+        (r) => r.project.key === privateKey,
+      ).project.name,
+      privateEdit.name,
+    )
+    await assert.rejects(
+      () => reviewProjectEdit(organiser, privateKey, 1, 'approve', ''),
+      { status: 409 },
+    )
+    await database
+      .update(reviewNotifications)
+      .set({
+        status: 'sending',
+        lease: randomUUID(),
+        lockedUntil: new Date(now + 60000),
+      })
+      .where(eq(reviewNotifications.id, privateAlerts[0].id))
+    await saveProjectEdit(bob, privateKey, 2, update)
+    assert.equal((await alerts(privateKey))[0].revision, 3)
+    await database
+      .update(reviewNotifications)
+      .set({
+        status: 'sent',
+        sentAt: new Date(),
+        lease: null,
+        lockedUntil: null,
+      })
+      .where(eq(reviewNotifications.id, privateAlerts[0].id))
+    await saveProjectEdit(bob, privateKey, 3, privateEdit)
+    assert.equal((await alerts(privateKey)).length, 1)
+    assert.equal((await alerts(privateKey))[0].revision, 3)
+    await reviewProjectEdit(organiser, privateKey, 4, 'approve', '')
+    assert.equal(
+      (await saveProjectEdit(bob, privateKey, 5, update)).status,
+      'approved',
+    )
+    assert.equal(
+      (await projectEditor(bob, privateKey, 'en')).visibility,
+      'private',
     )
     assert.equal((await listProjectCounts(slug))[0].count, 2)
     assert.equal((await listProjects(slug)).length, 1)
@@ -383,6 +486,60 @@ module.exports = async function testParticipation({
     assert.deepEqual((await participantInfo(alice, slug)).perks, {})
     const late = { ...first, id: randomUUID() }
     await saveEntry(alice, slug, late)
+    // Ending the event doesn't close submissions. The organiser's pause does.
+    const schedule = (changes) =>
+      database
+        .update(eventSettings)
+        .set(changes)
+        .where(eq(eventSettings.eventSlug, slug))
+    await schedule({ enabled: false })
+    assert.equal((await projectEditor(alice, key, 'en')).editWindow, null)
+    assert.equal(
+      (
+        await saveProjectEdit(alice, key, 5, {
+          ...update,
+          description: 'Paused',
+        })
+      ).status,
+      'pending',
+    )
+    assert.equal(
+      (await getPublicProject(slug, short)).tagline,
+      update.description,
+    )
+    const extended = now + 48 * 3600000
+    await schedule({ enabled: true, closesAt: new Date(extended) })
+    assert.equal(
+      (await projectEditor(bob, key, 'en')).editWindow.closes,
+      extended,
+    )
+    const finalEdit = { ...update, description: 'Final teammate edit' }
+    const realNow = Date.now
+    try {
+      Date.now = () => extended - 1
+      assert.equal(
+        (await saveProjectEdit(bob, key, 6, finalEdit)).status,
+        'approved',
+      )
+      Date.now = () => extended
+      assert.equal((await projectEditor(alice, key, 'en')).editWindow, null)
+      assert.equal(
+        (await saveProjectEdit(alice, key, 7, update)).status,
+        'pending',
+      )
+    } finally {
+      Date.now = realNow
+    }
+    const history = await database
+      .select()
+      .from(projectContentHistory)
+      .where(eq(projectContentHistory.projectKey, key))
+    assert.equal(history.find((h) => h.revision === 7).actorId, bob.id)
+    assert.equal((await alerts(key)).length, before + 2)
+    assert.equal(
+      (await getPublicProject(slug, short)).tagline,
+      finalEdit.description,
+    )
     await database
       .update(eventSettings)
       .set({ closesAt: new Date(now - 1) })
@@ -399,13 +556,13 @@ module.exports = async function testParticipation({
       () => removeDraft(alice, slug, first.id, result.revision),
       { status: 409 },
     )
-    await saveProjectEdit(alice, key, 4, {
+    await saveProjectEdit(alice, key, 8, {
       ...item.proposed,
       description: 'After event',
     })
     assert.equal(
       (await getPublicProject(slug, short)).tagline,
-      'New description',
+      finalEdit.description,
     )
     await database
       .update(projectClaims)

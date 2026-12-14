@@ -94,17 +94,27 @@ export async function dispatchReviewNotifications(
             claim?.status === 'pending' &&
             claim.requestedAt.getTime() === item.requestedAt?.getTime()
         } else if (current) {
+          // A builder can update the same first-listing request after the
+          // worker leases it. Compare the alert and edit in one snapshot.
           const [edit] = await getDb()
-            .select({
-              status: projectContent.status,
-              revision: projectContent.revision,
-            })
+            .select({ payload: reviewNotifications.payload })
             .from(projectContent)
-            .where(eq(projectContent.projectKey, item.projectKey))
-          current =
-            edit?.status === 'pending' &&
-            edit.revision === item.revision &&
-            !!(await sourceProject(item.projectKey, 'en'))
+            .innerJoin(
+              reviewNotifications,
+              and(
+                eq(reviewNotifications.projectKey, projectContent.projectKey),
+                eq(reviewNotifications.revision, projectContent.revision),
+              ),
+            )
+            .where(
+              and(
+                eq(reviewNotifications.id, item.id),
+                eq(reviewNotifications.lease, item.lease),
+                eq(projectContent.status, 'pending'),
+              ),
+            )
+          current = !!edit && !!(await sourceProject(item.projectKey, 'en'))
+          if (edit) item.payload = edit.payload
         }
         if (current) {
           await new Promise((resolve) => setTimeout(resolve, 1000))
