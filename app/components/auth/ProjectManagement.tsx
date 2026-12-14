@@ -169,11 +169,13 @@ export default function ProjectManagement({
                     <p className="mt-2 line-clamp-2 max-w-2xl text-sm leading-relaxed text-ink-dim">
                       {project.description}
                     </p>
-                    {editStatus && editStatus !== 'approved' && (
-                      <p className="mt-2 text-xs text-accent">
-                        {ui[editStatus]}
-                      </p>
-                    )}
+                    {editStatus &&
+                      editStatus !== 'approved' &&
+                      (listingApproved || editStatus !== 'pending') && (
+                        <p className="mt-2 text-xs text-accent">
+                          {ui[editStatus]}
+                        </p>
+                      )}
                     <div className="mt-4 flex flex-wrap items-center gap-2 sm:gap-3">
                       <Link
                         href={`/${locale}/account/projects/edit?project=${encodeURIComponent(project.key)}`}

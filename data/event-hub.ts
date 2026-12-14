@@ -337,10 +337,28 @@ const lines = {
     'Projet envoyé',
   ],
   after: [
-    'You can edit or hide your project at any time.',
-    'Puedes editar u ocultar el proyecto cuando quieras.',
-    'Pots editar o amagar el projecte quan vulguis.',
-    'Vous pouvez modifier ou masquer votre projet à tout moment.',
+    'You can hide your project at any time.',
+    'Puedes ocultar el proyecto cuando quieras.',
+    'Pots amagar el projecte quan vulguis.',
+    'Vous pouvez masquer votre projet à tout moment.',
+  ],
+  editUntil: [
+    'You can edit your submission without another review until {deadline}. After that, organisers review changes before they go live.',
+    'Puedes editar tu proyecto sin otra revisión hasta el {deadline}. Después, la organización revisará los cambios antes de publicarlos.',
+    'Pots editar el projecte sense cap altra revisió fins al {deadline}. Després, l’organització revisarà els canvis abans de publicar-los.',
+    'Vous pouvez modifier votre projet sans nouvelle validation jusqu’au {deadline}. Ensuite, l’équipe vérifiera les modifications avant leur publication.',
+  ],
+  firstReview: [
+    'Organisers will review the latest version before the project first appears in public.',
+    'La organización revisará la última versión antes de publicar el proyecto por primera vez.',
+    'L’organització revisarà la darrera versió abans de publicar el projecte per primer cop.',
+    'L’équipe vérifiera la dernière version avant la première publication du projet.',
+  ],
+  editsSaved: [
+    'Changes saved. Your visibility settings haven’t changed.',
+    'Cambios guardados. La visibilidad sigue igual.',
+    'Canvis desats. La visibilitat es manté.',
+    'Modifications enregistrées. La visibilité reste inchangée.',
   ],
   attendance: [
     'Check in on the event page to request a demo.',

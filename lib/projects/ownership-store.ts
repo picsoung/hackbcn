@@ -104,6 +104,7 @@ export async function accountProjects(user: IdentityUser, locale: string) {
         .select({
           key: projectContent.projectKey,
           approved: projectContent.approvedContent,
+          current: projectContent.currentContent,
           status: projectContent.status,
         })
         .from(projectContent)
@@ -120,15 +121,21 @@ export async function accountProjects(user: IdentityUser, locale: string) {
         if (!source) return null
         const setting = states.get(key)
         const edit = editStates.get(key)
+        // The team should see its latest submission while the first listing
+        // is in review. Public pages still read approved content only.
+        const display =
+          'listingApproved' in source && !source.listingApproved
+            ? edit?.current
+            : edit?.approved
         return {
-          project: edit?.approved
+          project: display
             ? {
                 ...source.card,
-                name: edit.approved.name,
-                description: edit.approved.description,
+                name: display.name,
+                description: display.description,
                 image:
-                  edit.approved.image !== undefined
-                    ? edit.approved.image || undefined
+                  display.image !== undefined
+                    ? display.image || undefined
                     : source.card.image,
               }
             : source.card,

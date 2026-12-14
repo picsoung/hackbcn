@@ -13,6 +13,7 @@ import type { IdentityUser } from '@/lib/auth/types'
 import {
   isProjectOrganiser,
   ProjectAccessError,
+  type ProjectReference,
 } from '@/lib/projects/ownership'
 import { getLiveEvent, LIVE_EVENTS } from './config'
 import {
@@ -60,6 +61,41 @@ export async function publicWindow(slug: string) {
     .where(eq(eventSettings.eventSlug, slug))
   return row ? eventWindow(event.hub, row) : null
 }
+
+// Only completed account submissions qualify. An imported project with the
+// same event slug must not inherit the event's editing window.
+export async function openEditWindow(
+  database: Pick<DB, 'select'>,
+  ref: ProjectReference,
+) {
+  if (ref.kind !== 'submitted') return null
+  const hub = getLiveEvent(ref.event)?.hub
+  if (!hub) return null
+  const [settings] = await database
+    .select({
+      enabled: eventSettings.enabled,
+      closesAt: eventSettings.closesAt,
+    })
+    .from(eventSettings)
+    .innerJoin(
+      eventEntries,
+      eq(eventEntries.eventSlug, eventSettings.eventSlug),
+    )
+    .where(
+      and(
+        eq(eventSettings.eventSlug, ref.event),
+        eq(eventEntries.projectKey, ref.key),
+        isNotNull(eventEntries.submittedAt),
+      ),
+    )
+    .for('share', { of: eventSettings })
+  if (!settings) return null
+  const timing = eventWindow(hub, settings)
+  return availability(timing, Date.now()).submissions
+    ? { closes: timing.closes, zone: timing.zone }
+    : null
+}
+
 export const hubEvents = Object.values(LIVE_EVENTS).filter((e) => e.hub)
 
 // The two account screens share a single public schedule query, even when events overlap.

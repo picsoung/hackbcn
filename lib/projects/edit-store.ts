@@ -15,6 +15,7 @@ import type { IdentityUser } from '@/lib/auth/types'
 import { assertMediaReference } from '@/lib/media/store'
 import { getBuiltProject } from '@/app/helpers/projects'
 import { getProjectManagementSource } from '@/lib/live/projects'
+import { openEditWindow } from '@/lib/live/event-store'
 import { sourceProject } from './ownership-store'
 import {
   ProjectAccessError,
@@ -91,7 +92,11 @@ export async function projectEditor(
     .select()
     .from(creatorPrivacy)
     .where(eq(creatorPrivacy.subjectKey, `project:${key}`))
+  const organiser = isProjectOrganiser(user)
   return {
+    editWindow: organiser
+      ? null
+      : await openEditWindow(getDb(), source.reference),
     privacyOptions: await projectPrivacyOptions(user, key),
     creatorPrivacy: {
       subjectKey: `project:${key}`,
@@ -100,7 +105,7 @@ export async function projectEditor(
       revision: privacy?.revision ?? 0,
     },
     listingApproved: !('listingApproved' in source) || source.listingApproved,
-    organiser: isProjectOrganiser(user),
+    organiser,
     visibility:
       source.reference.kind === 'submitted'
         ? source.visibility
@@ -147,9 +152,15 @@ export async function saveProjectEdit(
     if (state.revision !== revision)
       throw new ProjectAccessError('conflict', 409)
     const next = revision + 1
-    const status = isProjectOrganiser(user)
-      ? ('approved' as const)
-      : ('pending' as const)
+    const organiser = isProjectOrganiser(user)
+    // Recheck after the revision lock. A tab may have stayed open past the
+    // deadline or an organiser may have paused or extended submissions.
+    const editWindow = organiser ? null : await openEditWindow(tx, ref)
+    const firstListing = 'listingApproved' in source && !source.listingApproved
+    const status =
+      organiser || (editWindow && !firstListing)
+        ? ('approved' as const)
+        : ('pending' as const)
     const [updated] = await tx
       .update(projectContent)
       .set({
@@ -176,9 +187,12 @@ export async function saveProjectEdit(
       status,
       actorId: user.id,
     })
-    if (status === 'approved') await allowListing(tx, ref.key)
+    if (organiser) await allowListing(tx, ref.key)
     if (status === 'pending' && reviewNotificationSettings().enabled) {
-      const baseline = state.approvedContent ?? (await sourceContent(ref.key))
+      const baseline =
+        state.approvedContent ??
+        (firstListing ? null : await sourceContent(ref.key))
+      const privateSubmission = firstListing && source.visibility === 'private'
       const labels = {
         name: 'Name',
         description: 'Description',
@@ -197,12 +211,24 @@ export async function saveProjectEdit(
         key: `edit:${ref.key}:${next}`,
         projectKey: ref.key,
         revision: next,
+        replacePendingRevision:
+          editWindow && firstListing && state.status === 'pending'
+            ? revision
+            : undefined,
         alert: {
           kind: 'project_edit',
-          project: reviewText(content.name, 'Project'),
+          project: privateSubmission
+            ? 'Private submission'
+            : reviewText(content.name, 'Project'),
           event: reviewText(source.card.eventName, 'HackBarna'),
-          actor: reviewText(user.name, 'HackBarna member'),
-          fields: fields.length ? fields : ['Project details'],
+          actor: privateSubmission
+            ? 'HackBarna member'
+            : reviewText(user.name, 'HackBarna member'),
+          fields: firstListing
+            ? ['New submission']
+            : fields.length
+              ? fields
+              : ['Project details'],
           path: `/en/account/review?project=${encodeURIComponent(ref.key)}`,
         },
       })

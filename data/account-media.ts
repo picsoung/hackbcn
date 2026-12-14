@@ -5,7 +5,6 @@ const en = {
   uploading: 'Uploading…',
   help: 'JPG, PNG or WebP, up to 4 MB. Uploads are stored by HackBarna.',
   ready: 'Picture ready. Save your changes to use it.',
-  projectReady: 'Picture ready. Send your changes for review to use it.',
   error: 'We couldn’t upload this picture. Try again.',
   invalid: 'Choose a valid JPG, PNG or WebP image.',
   tooLarge: 'Choose a picture smaller than 4 MB.',
@@ -36,7 +35,6 @@ const localized: Record<string, typeof en> = {
     uploading: 'Subiendo…',
     help: 'JPG, PNG o WebP, hasta 4 MB. HackBarna almacena las imágenes que subes.',
     ready: 'Imagen lista. Guarda los cambios para usarla.',
-    projectReady: 'Imagen lista. Envía los cambios a revisión para usarla.',
     error: 'No hemos podido subir la imagen. Inténtalo de nuevo.',
     invalid: 'Elige una imagen JPG, PNG o WebP válida.',
     tooLarge: 'Elige una imagen de menos de 4 MB.',
@@ -65,8 +63,6 @@ const localized: Record<string, typeof en> = {
     uploading: 'Pujant…',
     help: 'JPG, PNG o WebP, fins a 4 MB. HackBarna emmagatzema les imatges que puges.',
     ready: 'Imatge preparada. Desa els canvis per fer-la servir.',
-    projectReady:
-      'Imatge preparada. Envia els canvis a revisió per fer-la servir.',
     error: 'No hem pogut pujar la imatge. Torna-ho a provar.',
     invalid: 'Tria una imatge JPG, PNG o WebP vàlida.',
     tooLarge: 'Tria una imatge de menys de 4 MB.',
@@ -96,8 +92,6 @@ const localized: Record<string, typeof en> = {
     uploading: 'Importation…',
     help: 'JPG, PNG ou WebP, jusqu’à 4 Mo. HackBarna conserve les images importées.',
     ready: 'Image prête. Enregistrez vos modifications pour l’utiliser.',
-    projectReady:
-      'Image prête. Envoyez vos modifications pour validation afin de l’utiliser.',
     error: 'Impossible d’importer cette image. Réessayez.',
     invalid: 'Choisissez une image JPG, PNG ou WebP valide.',
     tooLarge: 'Choisissez une image de moins de 4 Mo.',
