@@ -117,10 +117,11 @@ function Credit({
             required
             maxLength={32}
             type="text"
+            id="event-room-code"
             name="code"
             autoComplete="off"
             autoCapitalize="characters"
-            className={accountField + ' uppercase'}
+            className={accountField + ' scroll-mt-24 uppercase'}
           />
         </label>
         <button disabled={busy} className={accountSecondary}>
@@ -206,6 +207,51 @@ export default function EventHub({
   const signIn =
     '/' + locale + '/auth?next=' + encodeURIComponent(base + '#participate')
   const perks = access.resources ? info?.perks : undefined
+  const offerOpen = access.upcoming || access.resources
+  const missingLovable =
+    access.resources && info && !info.available.includes('lovable')
+  function toolInfo(tool: 'lovable' | 'hanse') {
+    const code = perks?.[tool]
+    if (code) {
+      return (
+        <>
+          <Copy locale={locale} secret value={code} />
+          <p className="mb-2 font-semibold">
+            {t.offerEnds} {time(times.ends, false)}
+          </p>
+          <p className="text-ink-dim">{t[tool]}</p>
+        </>
+      )
+    }
+    if (tool === 'hanse' && !info?.available.includes(tool))
+      return <p className="text-ink-dim">{t.hanse}</p>
+    if (!offerOpen) return <p className="text-ink-dim">{t.expired}</p>
+    if (tool === 'lovable' && missingLovable)
+      return <p className="text-ink-dim">{t.couponUnavailable}</p>
+
+    const action =
+      'mr-5 inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4'
+    return (
+      <>
+        <p className="mb-2 font-semibold">
+          {time(times.starts)} – {time(times.ends, false)} · {times.zone}
+        </p>
+        <p className="text-ink-dim">{t.coupon}</p>
+        {signedOut && (
+          <Link className={action} href={signIn}>
+            {t.signIn}
+          </Link>
+        )}
+        {user && !valid && <p>{t.verify}</p>}
+        {access.resources && info && !info.verified && (
+          <a className={action} href="#event-room-code">
+            {t.enterCode}
+          </a>
+        )}
+      </>
+    )
+  }
+
   return (
     <section
       id="participate"
@@ -278,32 +324,26 @@ export default function EventHub({
         <div className="min-w-0">
           <h2 className="pb-2 text-2xl font-bold tracking-tight">{t.tools}</h2>
           {(['lovable', 'hanse'] as const).map((tool) => (
-            <details key={tool} className="border-b border-ink/20 py-1">
+            <details
+              key={tool}
+              open={Boolean(perks?.[tool])}
+              className="border-b border-ink/20 py-1"
+            >
               <summary className="cursor-pointer py-3 font-semibold">
                 {tool === 'lovable' ? 'Lovable' : 'Hanse'}
+                {tool === 'lovable' && offerOpen && !missingLovable && (
+                  <span className="ml-2 text-sm font-medium text-ink-dim">
+                    {t.lovableOffer}
+                  </span>
+                )}
                 {perks?.[tool] && (
                   <span className="ml-2 text-xs text-accent-alt">
-                    ✓ {t.verified}
+                    ✓ {t.couponReady}
                   </span>
                 )}
               </summary>
               <div className="pb-4 text-sm leading-6">
-                {perks?.[tool] && (
-                  <>
-                    <Copy locale={locale} secret value={perks[tool]!} />
-                    <p className="mb-2 font-semibold">
-                      {t.offerEnds} {time(times.ends, false)}
-                    </p>
-                  </>
-                )}
-                <p className="text-ink-dim">
-                  {(tool === 'lovable' || info?.available.includes(tool)) &&
-                  !perks?.[tool]
-                    ? access.upcoming || access.resources
-                      ? t.coupon
-                      : t.expired
-                    : t[tool]}
-                </p>
+                {toolInfo(tool)}
                 <a
                   href={
                     tool === 'lovable'

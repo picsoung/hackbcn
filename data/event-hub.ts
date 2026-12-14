@@ -117,10 +117,34 @@ const lines = {
     'Présence confirmée',
   ],
   coupon: [
-    'Attendees only. Redeem before the event ends.',
-    'Solo para asistentes. Canjea antes de que termine el evento.',
-    'Només per a assistents. Bescanvia abans que acabi l’esdeveniment.',
-    'Offre réservée aux participants. À utiliser avant la fin de la soirée.',
+    'Enter the room code from check-in to see your coupon. Please keep it within the event.',
+    'Introduce el código de la sala que te dieron al llegar para ver tu cupón. No lo compartas fuera del evento.',
+    'Introdueix el codi de la sala que t’han donat en arribar per veure el cupó. No el comparteixis fora de l’esdeveniment.',
+    'Saisissez le code de la salle reçu à l’accueil pour voir votre coupon. Ne le partagez pas en dehors de l’événement.',
+  ],
+  enterCode: [
+    'Enter room code',
+    'Introducir código de la sala',
+    'Introduir el codi de la sala',
+    'Saisir le code de la salle',
+  ],
+  couponReady: [
+    'Coupon ready',
+    'Cupón disponible',
+    'Cupó disponible',
+    'Coupon disponible',
+  ],
+  couponUnavailable: [
+    'The coupon is unavailable. Please ask an organiser.',
+    'El cupón no está disponible. Pregunta a la organización.',
+    'El cupó no està disponible. Consulta-ho amb l’organització.',
+    'Le coupon est indisponible. Adressez-vous à l’équipe sur place.',
+  ],
+  lovableOffer: [
+    '100 free credits',
+    '100 créditos gratis',
+    '100 crèdits gratuïts',
+    '100 crédits gratuits',
   ],
   lovable: [
     'In Settings → Plans & Credits, choose monthly Pro Plan 1 (100 credits). Already paying? Use a new workspace. Apply the code and check that nothing is due today. A card may be required. Check the renewal price and cancel before renewal to avoid a charge.',

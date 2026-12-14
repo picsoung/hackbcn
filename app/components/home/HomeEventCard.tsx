@@ -3,8 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import type { HomeEvent } from '@/lib/homepage'
-import { withUtm } from '../../helpers/utm'
-import { trackOutbound } from '../../helpers/track'
+import HomeEventActions from './HomeEventActions'
 import { useIntl } from '../Intl'
 
 export default function HomeEventCard({
@@ -20,11 +19,9 @@ export default function HomeEventCard({
     .replace(/^HackBarna\s+/, '')
     .replace(/\s*[—–]\s*Powered by\s*/i, ' · ')
     .replace(/\s+powered by.*$/i, '')
-  const buttonClass =
-    'hb-px mt-4 inline-flex min-h-11 w-full items-center justify-center bg-accent px-2 py-2 text-center text-xs font-semibold text-ground transition-colors hover:bg-inversion focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ground sm:text-sm'
 
   const card = (
-    <article className="hb-px h-full bg-band-2 p-px transition-colors group-hover:bg-accent group-focus-visible:bg-accent">
+    <article className="hb-px relative h-full bg-band-2 p-px transition-colors group-hover:bg-accent group-focus-visible:bg-accent">
       <div className="hb-px flex h-full flex-col bg-ground-raised">
         <div className="relative flex aspect-square items-center justify-center bg-band-2">
           {event.imageUrl ? (
@@ -32,7 +29,11 @@ export default function HomeEventCard({
               src={event.imageUrl}
               alt=""
               fill
-              sizes="(min-width: 1024px) 390px, 45vw"
+              sizes={
+                upcoming
+                  ? '(min-width: 1024px) 390px, (min-width: 640px) 45vw, 90vw'
+                  : '(min-width: 1024px) 390px, 45vw'
+              }
               className="object-cover"
             />
           ) : (
@@ -50,36 +51,8 @@ export default function HomeEventCard({
             {event.location}
           </p>
           {upcoming && (
-            <div className="mt-auto">
-              {event.registrationUrl ? (
-                <a
-                  href={withUtm(event.registrationUrl, {
-                    medium: 'cta',
-                    campaign: `hackbarna-${event.slug}`,
-                    content: 'register-home-upcoming',
-                  })}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() =>
-                    trackOutbound('registration_click', {
-                      event_slug: event.slug,
-                      source: 'register-home-upcoming',
-                    })
-                  }
-                  className={buttonClass}
-                  aria-label={`${intl.t('events.register')}: ${event.name}`}
-                >
-                  {intl.t('events.register')}
-                </a>
-              ) : (
-                <Link
-                  href={eventHref}
-                  className={buttonClass}
-                  aria-label={`${intl.t('events.viewDetails')}: ${event.name}`}
-                >
-                  {intl.t('events.viewDetails')}
-                </Link>
-              )}
+            <div className="mt-auto pt-4">
+              <HomeEventActions event={event} placement="upcoming" />
             </div>
           )}
         </div>
