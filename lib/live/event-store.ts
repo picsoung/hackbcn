@@ -154,6 +154,17 @@ export async function isAttending(
     .where(verifiedWhere(user.id, slug))
   return !!match?.at
 }
+export async function canRequestDemo(
+  tx: Pick<DB, 'select'>,
+  user: IdentityUser,
+  slug: string,
+) {
+  requireMember(user)
+  return (
+    hubEvent(slug).hub.demoAccess === 'member' || isAttending(tx, user, slug)
+  )
+}
+
 // Optional server-only fallback for the production offer. Never pass it to the public page.
 function managedLovable(slug: string) {
   return slug === 'hack-your-gift-2026'

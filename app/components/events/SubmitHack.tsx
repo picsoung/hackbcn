@@ -28,7 +28,7 @@ export default function SubmitHack({
   id,
   revision,
   projectKey,
-  verified,
+  demoEligible,
   schedule,
   now: initialNow,
 }: {
@@ -38,7 +38,7 @@ export default function SubmitHack({
   id: string
   revision: number
   projectKey?: string
-  verified: boolean
+  demoEligible: boolean
   schedule: EventWindow
   now: number
 }) {
@@ -242,7 +242,7 @@ export default function SubmitHack({
             {t.permission}
           </span>
         </label>
-        {access.demos && !verified && (
+        {access.demos && !demoEligible && (
           <Link
             className="block text-sm underline underline-offset-4"
             href={back}
@@ -250,7 +250,7 @@ export default function SubmitHack({
             {t.attendance}
           </Link>
         )}
-        {((access.demos && verified) || draft.demo) && (
+        {((access.demos && demoEligible) || draft.demo) && (
           <label className="flex items-start gap-3">
             <input
               type="checkbox"

@@ -25,7 +25,12 @@ import { reviewText } from '@/lib/projects/review-notifications'
 import { assertMediaReference } from '@/lib/media/store'
 import { managedImageId } from '@/lib/media/shared'
 import { availability, type EntryDraft } from './participation'
-import { isId, requireMember, lockedSettings, isAttending } from './event-store'
+import {
+  isId,
+  requireMember,
+  lockedSettings,
+  canRequestDemo,
+} from './event-store'
 
 function invalid(): never {
   throw new ProjectAccessError('invalid', 422)
@@ -145,7 +150,7 @@ export async function saveEntry(
     await assertMediaReference(draft.image, user.id, 'project', key, tx)
     if (submit && draft.demo) {
       if (!access.demos) throw new ProjectAccessError('demo_closed', 409)
-      if (!(await isAttending(tx, user, slug)))
+      if (!(await canRequestDemo(tx, user, slug)))
         throw new ProjectAccessError('forbidden', 403)
     }
     const next = revision + 1
