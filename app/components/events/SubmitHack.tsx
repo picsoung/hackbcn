@@ -55,6 +55,8 @@ export default function SubmitHack({
     [confirm, setConfirm] = useState(false),
     [done, setDone] = useState(false),
     [uploading, setUploading] = useState(false)
+  // On direct visits the HTML arrives before autosave can handle input.
+  const [ready, setReady] = useState(false)
   const [now, setNow] = useState(initialNow),
     lock = useRef(false)
   const access = availability(schedule, now),
@@ -102,6 +104,7 @@ export default function SubmitHack({
     }
   }
   useEffect(() => {
+    setReady(true)
     const tick = () => setNow(Date.now())
     tick()
     const timer = setInterval(tick, 5000)
@@ -202,7 +205,7 @@ export default function SubmitHack({
       </header>
       <fieldset
         className="min-w-0 space-y-6"
-        disabled={busy || !access.submissions}
+        disabled={!ready || busy || !access.submissions}
       >
         <ProjectFields
           content={draft}
@@ -286,6 +289,7 @@ export default function SubmitHack({
             <button
               className={accountButton}
               disabled={
+                !ready ||
                 !!pending ||
                 uploading ||
                 !draft.name.trim() ||
@@ -312,7 +316,7 @@ export default function SubmitHack({
           <button
             type="button"
             className="min-h-11 px-2 text-sm text-ink-dim underline underline-offset-4"
-            disabled={!!pending || uploading}
+            disabled={!ready || !!pending || uploading}
             onClick={() => (confirm ? void send('discard') : setConfirm(true))}
           >
             {confirm ? t.confirm : t.discard}

@@ -1,4 +1,41 @@
 const lines = {
+  activeEvents: [
+    'Active events',
+    'Eventos activos',
+    'Esdeveniments actius',
+    'Événements en cours',
+  ],
+  upcomingEvents: [
+    'Upcoming events',
+    'Próximos eventos',
+    'Pròxims esdeveniments',
+    'Événements à venir',
+  ],
+  newProject: [
+    'New project',
+    'Nuevo proyecto',
+    'Nou projecte',
+    'Nouveau projet',
+  ],
+  drafts: ['Drafts', 'Borradores', 'Esborranys', 'Brouillons'],
+  viewDraft: [
+    'View draft',
+    'Ver borrador',
+    'Veure l’esborrany',
+    'Voir le brouillon',
+  ],
+  browse: [
+    'Browse events',
+    'Ver eventos',
+    'Veure esdeveniments',
+    'Voir les événements',
+  ],
+  noneOpen: [
+    'No events are accepting projects right now.',
+    'Ahora no hay eventos que acepten proyectos.',
+    'Ara no hi ha cap esdeveniment que accepti projectes.',
+    'Aucun événement n’accepte de projet pour le moment.',
+  ],
   participate: ['Take part', 'Participa', 'Participa', 'Participer'],
   offerEnds: [
     'Redeem by',
