@@ -3,7 +3,8 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Plus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useMemo } from 'react'
+import { useEventTime } from './useEventTime'
 import { hubCopy } from '@/data/event-hub'
 import type { accountEvents } from '@/lib/live/event-store'
 import {
@@ -15,31 +16,6 @@ import {
 import { accountButton, accountSecondary } from '../auth/account-styles'
 
 type Events = Awaited<ReturnType<typeof accountEvents>>
-
-// A tab opened before check-in should offer the form as soon as the event opens.
-function useEventTime(events: Events, initial: number) {
-  const [now, setNow] = useState(initial)
-  useEffect(() => {
-    const boundaries = events
-      .flatMap(({ timing }) => [timing.starts, timing.ends, timing.closes])
-      .sort((a, b) => a - b)
-    let timer: ReturnType<typeof setTimeout>
-    const update = () => {
-      clearTimeout(timer)
-      const current = Date.now()
-      setNow(current)
-      const next = boundaries.find((time) => time > current)
-      if (next) timer = setTimeout(update, Math.min(next - current, 2147483647))
-    }
-    update()
-    window.addEventListener('focus', update)
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener('focus', update)
-    }
-  }, [events])
-  return now
-}
 
 export default function ProjectEvents({
   events,
@@ -54,7 +30,16 @@ export default function ProjectEvents({
   verified: boolean
   now: number
 }) {
-  const now = useEventTime(events, initial)
+  const boundaries = useMemo(
+    () =>
+      events.flatMap(({ timing }) => [
+        timing.starts,
+        timing.ends,
+        timing.closes,
+      ]),
+    [events],
+  )
+  const now = useEventTime(initial, boundaries)
   const { active, upcoming } = groupAccountEvents(events, now)
   const t = hubCopy(locale)
   const base = '/' + locale + '/events'

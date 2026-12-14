@@ -1,9 +1,12 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import ProjectFields from './ProjectFields'
+import { hubCopy } from '@/data/event-hub'
+import { editDeadline } from '@/lib/live/participation'
+import { useEventTime } from '../events/useEventTime'
 import { accountMediaCopy } from '@/data/account-media'
 import { accountWorkspaceCopy } from '@/data/account-workspace'
 import { projectManagementCopy } from '@/data/project-management'
@@ -25,17 +28,26 @@ export default function ProjectEditor({
     copy = projectManagementCopy(locale),
     media = accountMediaCopy(locale),
     router = useRouter()
+  const hub = hubCopy(locale)
+  const closes = data.editWindow?.closes
+  const boundaries = useMemo(() => (closes ? [closes] : []), [closes])
+  const now = useEventTime(0, boundaries)
+  const openWindow =
+    data.editWindow && now < data.editWindow.closes ? data.editWindow : null
   const admin = organiserCopy(locale),
     back = data.organiser
       ? `/${locale}/account/admin`
       : `/${locale}/account/projects`
   const [content, setContent] = useState(data.content),
     [revision, setRevision] = useState(data.revision),
+    [ready, setReady] = useState(false),
     [busy, setBusy] = useState(false),
     [uploading, setUploading] = useState(false),
     [message, setMessage] = useState(''),
     [failed, setFailed] = useState(false),
     [saved, setSaved] = useState(data.content)
+  // On direct visits the HTML arrives before React can capture keystrokes.
+  useEffect(() => setReady(true), [])
   const dirty = JSON.stringify(content) !== JSON.stringify(saved)
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -61,7 +73,15 @@ export default function ProjectEditor({
         )
       setRevision(result.revision)
       setSaved(content)
-      setMessage(data.organiser ? admin.saved : ui.saved)
+      setMessage(
+        data.organiser
+          ? admin.saved
+          : result.status === 'approved'
+            ? hub.editsSaved
+            : !data.listingApproved
+              ? copy.success + ' ' + hub.firstReview
+              : ui.saved,
+      )
       router.refresh()
     } catch (error) {
       setFailed(true)
@@ -82,18 +102,26 @@ export default function ProjectEditor({
         <p className="text-sm text-ink-dim">{data.project.eventName}</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight">{ui.edit}</h1>
         <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink-dim">
-          {data.organiser ? admin.projectHelp : ui.editHelp}
+          {data.organiser
+            ? admin.projectHelp
+            : openWindow
+              ? editDeadline(openWindow, locale)
+              : ui.editHelp}
         </p>
       </header>
       <form onSubmit={save} className="max-w-2xl border-t border-ink/15 pt-7">
-        {data.status && !data.organiser && (
-          <p className="mb-5 text-sm font-medium text-accent">
-            {ui[data.status]}
-          </p>
-        )}
+        {data.status &&
+          !data.organiser &&
+          !(openWindow && data.status === 'approved') && (
+            <p className="mb-5 text-sm font-medium text-accent">
+              {data.status === 'pending' && !data.listingApproved
+                ? hub.held
+                : ui[data.status]}
+            </p>
+          )}
         {data.status === 'pending' && !data.organiser && (
           <p className="mb-5 max-w-xl text-sm leading-relaxed text-ink-dim">
-            {media.pendingHelp}
+            {data.listingApproved ? media.pendingHelp : hub.firstReview}
           </p>
         )}
         {data.status === 'rejected' && data.reviewNote && (
@@ -112,11 +140,11 @@ export default function ProjectEditor({
           }}
           locale={locale}
           project={data.project.key}
-          busy={busy}
+          busy={busy || !ready}
           uploading={uploading}
           setUploading={setUploading}
         />
-        {!data.organiser && (
+        {!data.organiser && !openWindow && (
           <details className="mt-7 border-y border-ink/15 py-1">
             <summary className="cursor-pointer py-3 text-sm font-medium text-ink-dim">
               {media.reviewTitle}
@@ -136,7 +164,11 @@ export default function ProjectEditor({
             disabled={busy || uploading || !dirty}
             className={accountButton}
           >
-            {busy ? ui.saving : data.organiser ? admin.save : ui.save}
+            {busy
+              ? ui.saving
+              : data.organiser || openWindow
+                ? admin.save
+                : ui.save}
           </button>
           <Link href={back} className={accountSecondary}>
             {ui.cancel}

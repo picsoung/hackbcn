@@ -19,7 +19,9 @@ The builder directory groups the original reviewed source credits before applyin
 
 ## Edit publication
 
-Member edits require **organiser review**. The planned automated Jev conduct gate is still pending. The member UI says “Send for review”. An expandable explanation describes the manual review, the retained approved version and the separate visibility controls. Only feedback on rejected revisions is returned to builders; approval notes stay private to organisers. Approval notes are optional, while requesting changes requires useful feedback. Verified organisers can also use this editor without claiming a project; their saves publish immediately and retain revision history. The organiser UI explains this distinction.
+During an [open submission window](event-participation.md), verified teammates can **Save changes** immediately on a submitted entry. The first public listing still needs organiser approval. Edits before that approval replace the version in the same review. Later saves on an approved entry take effect immediately and preserve visibility. The server checks the event settings and deadline on every save, even for an editor opened earlier.
+
+When submissions are paused or closed, and for archived and imported projects, member edits use **Send for review**. The last approved version stays in place. The planned automated Jev conduct gate is still pending. Only feedback on rejected revisions is returned to builders. Approval notes stay private to organisers. Verified organisers can use this editor without claiming a project and their saves take effect immediately.
 
 `project_content` separates the latest submitted content from approved public content. `project_content_history` records immutable content and decision snapshots. Verified members share the editor; revision checks and conditional SQL updates reject concurrent stale writes. Organiser decisions also check the expected revision.
 

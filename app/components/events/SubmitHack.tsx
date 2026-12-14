@@ -7,6 +7,7 @@ import { accountWorkspaceCopy } from '@/data/account-workspace'
 import { projectManagementCopy } from '@/data/project-management'
 import {
   availability,
+  editDeadline,
   editPath,
   eventTime,
   type EventWindow,
@@ -151,7 +152,10 @@ export default function SubmitHack({
         <p className="break-words text-lg">
           {draft.name} · {draft.publish ? t.held : copy.private}
         </p>
-        <p>{t.after}</p>
+        <p>
+          {access.submissions && editDeadline(schedule, locale) + ' '}
+          {t.after}
+        </p>
         <div className="flex flex-wrap gap-3">
           <a className={accountButton} href={editPath(locale, key)}>
             {ui.edit}

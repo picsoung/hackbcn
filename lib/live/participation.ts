@@ -1,3 +1,4 @@
+import { hubCopy } from '@/data/event-hub'
 import type { LiveEvent } from './config'
 import type { ProjectEditContent } from '../projects/edit-content'
 
@@ -72,6 +73,17 @@ export function eventTime(
     timeZone: zone,
   }).format(at)
 }
+export function editDeadline(
+  timing: Pick<EventWindow, 'closes' | 'zone'>,
+  locale: string,
+) {
+  const deadline = eventTime(timing.closes, locale, timing.zone)
+  return hubCopy(locale).editUntil.replace(
+    '{deadline}',
+    deadline + ' (' + timing.zone + ')',
+  )
+}
+
 export const resourceNames = ['lovable', 'hanse', 'wifi'] as const
 export type ResourceName = (typeof resourceNames)[number]
 export type Perks = Partial<Record<ResourceName, string>>
