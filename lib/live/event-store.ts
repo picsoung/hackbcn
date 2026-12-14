@@ -62,6 +62,29 @@ export async function publicWindow(slug: string) {
 }
 export const hubEvents = Object.values(LIVE_EVENTS).filter((e) => e.hub)
 
+// The two account screens share a single public schedule query, even when events overlap.
+export async function accountEvents() {
+  const settings = await getDb()
+    .select({
+      slug: eventSettings.eventSlug,
+      enabled: eventSettings.enabled,
+      closesAt: eventSettings.closesAt,
+    })
+    .from(eventSettings)
+  return settings.flatMap((row) => {
+    const event = getLiveEvent(row.slug)
+    if (!event?.hub) return []
+    return [
+      {
+        slug: row.slug,
+        name: event.name,
+        image: event.image,
+        timing: eventWindow(event.hub, row),
+      },
+    ]
+  })
+}
+
 export async function myEntries(
   user: IdentityUser,
   slug?: string,

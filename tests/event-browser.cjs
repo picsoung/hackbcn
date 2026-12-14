@@ -62,7 +62,48 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
         path: process.env.HACKBARNA_EVENT_SCREENSHOTS + '/hub.png',
       })
     await mobile()
-    await hub.getByRole('link', { name: 'Submit your hack' }).click()
+    assert.equal(
+      await hub
+        .getByRole('link', { name: 'Submit your hack' })
+        .getAttribute('href'),
+      path + '/submit',
+    )
+    const projects = origin + '/en/account/projects'
+    const newProject = page.getByRole('link', {
+      name: 'New project',
+      exact: true,
+    })
+    const capture = async (name) => {
+      if (process.env.HACKBARNA_EVENT_SCREENSHOTS)
+        await page.screenshot({
+          path: process.env.HACKBARNA_EVENT_SCREENSHOTS + '/' + name + '.png',
+        })
+    }
+    const showTime = async (iso) => {
+      await page.clock.setFixedTime(new Date(iso))
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    }
+    await page.goto(projects)
+    await page
+      .locator('a[href="/en/account"]')
+      .first()
+      .waitFor({ state: 'attached' })
+    await newProject.waitFor()
+    await showTime('2026-12-14T17:29:00+01:00')
+    await page.getByRole('heading', { name: 'Upcoming events' }).waitFor()
+    assert.equal(await newProject.count(), 0)
+    await page.getByText(/Submissions open.*17:30/).waitFor()
+    await capture('upcoming')
+    await showTime('2026-12-14T17:30:00+01:00')
+    await page.getByRole('heading', { name: 'Active events' }).waitFor()
+    assert.equal(await newProject.getAttribute('href'), path + '/submit')
+    assert.equal(
+      await page.getByRole('link', { name: 'Open event' }).getAttribute('href'),
+      path + '#participate',
+    )
+    await mobile()
+    await capture('active')
+    await newProject.click()
     const title = 'Gift browser fixture'
     await page.fill('input[name=name]', title)
     await page.fill(
@@ -70,9 +111,29 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
       'A holiday puzzle made with friends.',
     )
     await page.getByText('Draft saved', { exact: true }).waitFor()
-    assert.ok(new URL(page.url()).searchParams.has('draft'))
-    await page.reload()
-    await page.waitForSelector('input[name=name]')
+    const draftId = new URL(page.url()).searchParams.get('draft')
+    assert.ok(draftId)
+    await page.goto(projects)
+    const resume = page.getByRole('link', { name: 'Continue draft' })
+    assert.equal(
+      await resume.getAttribute('href'),
+      path + '/submit?draft=' + draftId,
+    )
+    await mobile()
+    await capture('resume')
+    await newProject.click()
+    assert.equal(await page.inputValue('input[name=name]'), '')
+    await page.goto(projects)
+    await showTime('2026-12-14T22:00:00+01:00')
+    await newProject.waitFor()
+    await page.getByText(/Submit by.*22:00/).waitFor()
+    await showTime('2026-12-15T22:00:00+01:00')
+    await page.getByRole('link', { name: 'View draft' }).waitFor()
+    assert.equal(await newProject.count(), 0)
+    assert.equal(await resume.count(), 0)
+    await showTime('2026-12-14T18:00:00+01:00')
+    await resume.click()
+    await page.waitForSelector('input[name=name]:enabled')
     assert.equal(await page.inputValue('input[name=name]'), title)
     await mobile()
     await page.getByRole('checkbox', { name: /demo at/ }).check()
@@ -101,8 +162,20 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
     const response = await fetch(origin + '/api/live/' + slug + '/projects')
     assert.equal(response.status, 200)
     assert.ok(!(await response.text()).includes(title))
-    await page.goto(origin + '/en/account/projects')
+    await page.goto(projects)
     await page.getByText(title, { exact: true }).first().waitFor()
+    await newProject.waitFor()
+    assert.equal(await resume.count(), 0)
+    await page.setViewportSize({ width: 1280, height: 875 })
+    await capture('managed')
+    await page.setViewportSize({ width: 390, height: 844 })
+    for (const locale of ['es', 'ca', 'fr']) {
+      await page.goto(origin + '/' + locale + '/account/projects')
+      await page
+        .locator('a[href="/' + locale + '/events/' + slug + '/submit"]')
+        .waitFor()
+      await mobile()
+    }
     await signIn(0)
     await page.goto(origin + '/en/account/admin/events')
     await page.getByRole('heading', { name: '1. ' + title }).waitFor()
