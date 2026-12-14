@@ -8,8 +8,7 @@ import type { HomeEvent } from '@/lib/homepage'
 import { homeCopy } from '@/data/homepage'
 import { youtubeId } from '../../helpers/youtube'
 import Polaroid from '../Polaroid'
-import { withUtm } from '../../helpers/utm'
-import { trackOutbound } from '../../helpers/track'
+import HomeEventActions from './HomeEventActions'
 
 export default function OrgHero({
   upcoming,
@@ -58,29 +57,8 @@ export default function OrgHero({
             </div>
           )}
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
-            {upcoming?.registrationUrl ? (
-              <a
-                href={withUtm(upcoming.registrationUrl, {
-                  medium: 'cta',
-                  campaign: `hackbarna-${upcoming.slug}`,
-                  content: 'register-home-hero',
-                })}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() =>
-                  trackOutbound('registration_click', {
-                    event_slug: upcoming.slug,
-                    source: 'register-home-hero',
-                  })
-                }
-                className={primaryClass}
-              >
-                {intl.t('events.register')}
-              </a>
-            ) : upcoming ? (
-              <Link href={eventHref} className={primaryClass}>
-                {intl.t('events.viewDetails')}
-              </Link>
+            {upcoming ? (
+              <HomeEventActions event={upcoming} placement="hero" />
             ) : (
               <a href="#past-events" className={primaryClass}>
                 {copy.explore}
