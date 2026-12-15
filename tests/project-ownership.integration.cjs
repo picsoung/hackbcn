@@ -23,6 +23,67 @@ require('ts-node').register({
   },
 })
 
+async function verifyEmailUniqueness(database, tables, actor, eq) {
+  const { getIdentityConfig } = require('../lib/auth/identity-config.ts')
+  const {
+    createIdentitySession,
+    identitySessionStore,
+  } = require('../lib/auth/session-store.ts')
+  const { sessionTokenHash } = require('../lib/auth/security.ts')
+  const config = getIdentityConfig()
+  const sessions = identitySessionStore(config)
+  const signIn = (user) =>
+    createIdentitySession(config, user, {
+      accessToken: 'test-session',
+      expiresAt: Date.now() + 3600000,
+    })
+  const first = actor('unique-email')
+  const second = {
+    ...actor('other-subject'),
+    email: ' \tUNIQUE-EMAIL@example.test ',
+  }
+  const pending = { ...actor('pending-email', false), email: first.email }
+  const pendingToken = await signIn(pending)
+  const attempts = await Promise.allSettled([signIn(first), signIn(second)])
+  assert.equal(
+    attempts.filter((result) => result.status === 'fulfilled').length,
+    1,
+  )
+  assert.match(
+    attempts.find((result) => result.status === 'rejected').reason.message,
+    /Verified email already linked/,
+  )
+  const winner = attempts[0].status === 'fulfilled' ? first : second
+  const next = await signIn({ ...winner, email: first.email })
+  assert.equal((await sessions.load(sessionTokenHash(next))).user.id, winner.id)
+  const pendingSession = await sessions.load(sessionTokenHash(pendingToken))
+  assert.ok(
+    await sessions.lock(pendingSession.id, 0, 'check-email', Date.now()),
+  )
+  assert.equal(
+    await sessions.rotate(
+      pendingSession.id,
+      'check-email',
+      { ...pending, emailVerified: true },
+      {
+        accessToken: 'new-test-session',
+        expiresAt: Date.now() + 3600000,
+      },
+    ),
+    false,
+  )
+  assert.equal(await sessions.load(sessionTokenHash(pendingToken)), null)
+  assert.equal((await sessions.load(sessionTokenHash(next))).user.id, winner.id)
+  const [unchanged] = await database
+    .select()
+    .from(tables.identityAccounts)
+    .where(eq(tables.identityAccounts.id, pending.id))
+  assert.equal(unchanged.emailVerified, false)
+  console.log(
+    'PASS concurrent normalized email uniqueness, unverified addresses, repeat sign-in and atomic refresh conflict',
+  )
+}
+
 async function main() {
   const detail = process.env.TEST_DATABASE_URL
     ? { context: 'dev', connection_string: process.env.TEST_DATABASE_URL }
@@ -104,6 +165,7 @@ async function main() {
     process.env.HACKBARNA_OIDC_REDIRECT_URI =
       'http://localhost:8888/auth/callback'
     process.env.HACKBARNA_SESSION_KEY = 'd'.repeat(64)
+    await verifyEmailUniqueness(database, tables, actor, eq)
     const store = require('../lib/projects/ownership-store.ts'),
       proof = require('../lib/projects/email-proof.ts'),
       { importProjectEvidence } = require('../lib/projects/evidence-import.ts')

@@ -904,11 +904,180 @@ async function main() {
       .returning()
     const ownWithoutProfile = await accountPrivacyOptions(noProfileUser)
     assert.equal(ownWithoutProfile.length, 1)
+    const primarySlug = ownWithoutProfile[0].setting.subjectKey.slice(
+      'builder:'.length,
+    )
+    const aliasKey = 'submitted:hacknight-5-jevathon-2026:alias-fixture'
+    await database.insert(tables.liveProjects).values({
+      eventSlug: 'hacknight-5-jevathon-2026',
+      slug: 'alias-fixture',
+      name: 'Alias project',
+      tagline: 'An individual credit on a team',
+      url: 'https://example.test/alias',
+      creatorName: 'Another maker',
+      creatorEmail: noProfileUser.email,
+      linkedinUrl: '',
+      hackers: [
+        { name: 'Another maker', linkedinUrl: null },
+        { name: 'Nickname', linkedinUrl: null },
+      ],
+    })
+    const before = await getBuilderCatalog('en')
+    const alias = before.profiles.find(
+      (p) => p.name === 'Nickname' && p.projectKeys.includes(aliasKey),
+    )
+    assert.ok(alias)
+    const originalAlias = before.projects.find((p) => p.key === aliasKey)
+    const [aliasProof] = await database
+      .insert(tables.projectClaimEvidence)
+      .values({
+        projectKey: aliasKey,
+        creditIndex: 1,
+        keyId: noProfileProof.keyId,
+        emailHash: noProfileProof.emailHash,
+        rosterDigest: claimRosterDigest(originalAlias.hackers),
+        sourceDigest: 'c'.repeat(64),
+      })
+      .returning()
+    const [aliasClaim] = await database
+      .insert(tables.projectClaims)
+      .values({
+        projectKey: aliasKey,
+        accountId: noProfileUser.id,
+        status: 'verified',
+        verificationMethod: 'email',
+        evidenceId: aliasProof.id,
+      })
+      .returning()
+    await saveCreatorPrivacy(admin, 'builder:' + alias.slug, false, 0, [
+      'linkedin',
+      'photo',
+    ])
+    await saveCreatorPrivacy(
+      noProfileUser,
+      'builder:' + primarySlug,
+      false,
+      0,
+      ['github'],
+    )
+    const combined = await getBuilderCatalog('en')
+    assert.equal(combined.aliases.get(alias.slug), primarySlug)
+    assert.ok(!combined.profiles.some((p) => p.slug === alias.slug))
+    const primary = combined.profiles.find((p) => p.slug === primarySlug)
+    assert.deepEqual(
+      new Set(primary.projectKeys),
+      new Set([noProfileKey, aliasKey]),
+    )
+    assert.equal(primary.name, 'Profile-free Builder')
+    assert.deepEqual(primary.links, {})
+    const managed = await organiserCatalog(admin, 'en')
+    assert.equal(managed.aliases.get(alias.slug), primarySlug)
+    assert.ok(!managed.profiles.some((p) => p.slug === alias.slug))
+    const editorForAlias = await organiserBuilderEditor(admin, alias.slug, 'en')
+    assert.equal(editorForAlias.builder.slug, primarySlug)
+    assert.equal(editorForAlias.projects.length, 2)
+    assert.equal(editorForAlias.builder.creatorPrivacy.sources.length, 2)
+    assert.ok(
+      (await accountPrivacyOptions(noProfileUser)).every((item) => item.linked),
+    )
+    assert.doesNotMatch(
+      JSON.stringify(managed),
+      /@example\.test|emailHash|keyId|accountId|rosterDigest/,
+    )
+    assert.doesNotMatch(
+      JSON.stringify(primary),
+      /@|emailHash|keyId|accountId|rosterDigest|f{64}/,
+    )
+    const linkedTeam = combined.projects.find((p) => p.key === aliasKey)
+    const projectPage = await getProjectPageContext(
+      linkedTeam,
+      linkedTeam.hackers.map(projectBuilder),
+      'es',
+    )
+    assert.equal(projectPage.builders[1].href, '/es/builders/' + primarySlug)
+    assert.equal(projectPage.builders[1].name, primary.name)
+    assert.deepEqual(projectPage.builders[1].links, {})
+    assert.notEqual(projectPage.builders[0].href, projectPage.builders[1].href)
+    for (const [slug, index] of [
+      ['no-profile-privacy-fixture', 0],
+      ['alias-fixture', 1],
+    ]) {
+      const row = await getPublicProject('hacknight-5-jevathon-2026', slug)
+      assert.deepEqual(
+        new Set(row.hackers[index].hiddenFields),
+        new Set(['linkedin', 'github', 'photo']),
+      )
+      assert.equal(row.hackers[index].linkedinUrl, null)
+    }
+    const creditSubject = 'credit:' + aliasKey + ':' + alias.slug
+    await saveCreatorPrivacy(admin, creditSubject, true, 0)
+    const partial = await getBuilderCatalog('en')
+    assert.equal(partial.aliases.has(alias.slug), false)
+    assert.deepEqual(
+      partial.profiles.find((p) => p.slug === primarySlug).projectKeys,
+      [noProfileKey],
+    )
+    assert.deepEqual(
+      partial.profiles.find((p) => p.slug === primarySlug).links,
+      {},
+    )
+    await saveCreatorPrivacy(admin, creditSubject, false, 1)
+    await saveCreatorPrivacy(noProfileUser, 'builder:' + alias.slug, true, 1)
+    const allHidden = await getBuilderCatalog('en')
+    const hiddenAdmin = await organiserCatalog(admin, 'en')
+    assert.ok(
+      hiddenAdmin.profiles.find((p) => p.slug === primarySlug).creatorPrivacy
+        .hidden,
+    )
+    assert.ok(
+      hiddenAdmin.projects.find((p) => p.project.key === noProfileKey)
+        .hasHiddenCreators,
+    )
+    assert.equal(allHidden.aliases.has(alias.slug), false)
+    assert.ok(
+      !allHidden.profiles.some((p) =>
+        [primarySlug, alias.slug].includes(p.slug),
+      ),
+    )
+    assert.deepEqual(
+      allHidden.projects
+        .find((p) => p.key === aliasKey)
+        .hackers.map((h) => h.name),
+      ['Another maker'],
+    )
+    assert.equal(
+      allHidden.projects.find((p) => p.key === noProfileKey).hackers.length,
+      0,
+    )
+    await saveCreatorPrivacy(noProfileUser, 'builder:' + alias.slug, false, 2)
+    for (const disabledAt of [new Date(), null]) {
+      await database
+        .update(tables.projectClaimEvidence)
+        .set({ disabledAt })
+        .where(eq(tables.projectClaimEvidence.id, aliasProof.id))
+      assert.equal(
+        (await getBuilderCatalog('en')).aliases.has(alias.slug),
+        !disabledAt,
+      )
+    }
+    await database
+      .update(tables.projectClaims)
+      .set({ status: 'revoked' })
+      .where(eq(tables.projectClaims.id, aliasClaim.id))
+    const separate = await getBuilderCatalog('en')
+    assert.ok(!separate.aliases.has(alias.slug))
+    assert.ok(
+      separate.profiles.find((p) => p.slug === primarySlug).links.linkedin,
+    )
+    assert.ok(separate.profiles.find((p) => p.slug === alias.slug))
+    console.log(
+      'PASS verified-email profile merging, canonical credit links, strict privacy, individual teammate isolation, hidden aliases and revocation',
+    )
     await saveCreatorPrivacy(
       noProfileUser,
       ownWithoutProfile[0].setting.subjectKey,
       true,
-      0,
+      1,
       [],
     )
     await database
@@ -921,7 +1090,7 @@ async function main() {
           noProfileUser,
           ownWithoutProfile[0].setting.subjectKey,
           false,
-          1,
+          2,
           [],
         ),
       { status: 403 },

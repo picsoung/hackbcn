@@ -1,4 +1,6 @@
 const en = {
+  linkedHelp:
+    'Credits verified with the same email share one public profile. Anything hidden under any of those names stays hidden across the whole profile.',
   accountEmpty:
     'Claim a project with your event email to connect your builder profile. An organiser can help verify an individual credit when needed.',
   project: 'Project privacy',
@@ -33,6 +35,8 @@ const en = {
 const copy: Record<string, typeof en> = {
   en,
   es: {
+    linkedHelp:
+      'Los créditos verificados con el mismo correo comparten un perfil público. Lo que ocultes bajo cualquiera de esos nombres se ocultará en todo el perfil.',
     accountEmpty:
       'Reclama un proyecto con el correo del evento para vincular tu perfil. La organización puede ayudarte a verificar tu crédito individual.',
     project: 'Privacidad del proyecto',
@@ -66,6 +70,8 @@ const copy: Record<string, typeof en> = {
     save: 'Guardar privacidad',
   },
   ca: {
+    linkedHelp:
+      'Els crèdits verificats amb el mateix correu comparteixen un perfil públic. El que amaguis sota qualsevol d’aquests noms quedarà ocult a tot el perfil.',
     accountEmpty:
       'Reclama un projecte amb el correu de l’esdeveniment per vincular el perfil. L’organització et pot ajudar a verificar el crèdit individual.',
     project: 'Privacitat del projecte',
@@ -98,6 +104,8 @@ const copy: Record<string, typeof en> = {
     save: 'Desar privacitat',
   },
   fr: {
+    linkedHelp:
+      'Les contributions vérifiées avec la même adresse e-mail partagent un profil public. Tout élément masqué sous l’un de ces noms reste masqué sur l’ensemble du profil.',
     accountEmpty:
       'Revendiquez un projet avec votre adresse utilisée pour l’événement afin de lier votre profil. L’organisation peut vous aider à vérifier votre crédit individuel.',
     project: 'Confidentialité du projet',

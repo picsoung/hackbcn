@@ -89,3 +89,116 @@ test('conflicting claimed accounts leave the historical identity unchanged', () 
     source,
   )
 })
+
+const {
+  verifiedEmailGroups,
+  builderAliases,
+  combineBuilderProfiles,
+} = require('../lib/community/builder-matches.ts')
+
+function matchingCredits() {
+  const sources = [
+    ...entries,
+    {
+      projectKey: 'submitted:two',
+      builders: [{ name: 'A Completely Different Name', links: {} }],
+    },
+    {
+      projectKey: 'submitted:three',
+      builders: [{ name: 'Ada', links: { linkedin: linked('ada') } }],
+    },
+  ]
+  const profiles = buildBuilderDirectory(sources)
+  const rosterMap = new Map(
+    sources.map(({ projectKey, builders }) => [
+      projectKey,
+      builders.map((builder) => ({
+        name: builder.name,
+        linkedinUrl: builder.links.linkedin,
+      })),
+    ]),
+  )
+  const claims = sources.slice(0, 2).map(({ projectKey }) => ({
+    projectKey,
+    creditIndex: 0,
+    accountId: 'private-test-subject',
+    rosterDigest: claimRosterDigest(rosterMap.get(projectKey)),
+    emailHash: 'a'.repeat(64),
+    keyId: 'b'.repeat(64),
+  }))
+  const primary = profiles.find((p) => p.name === 'Ada')
+  const alias = profiles.find((p) => p.projectKeys.includes('submitted:two'))
+  return { profiles, rosterMap, claims, primary, alias }
+}
+
+test('verified individual email joins use the richer source, keep the old URL and omit private keys', () => {
+  const { profiles, rosterMap, claims, primary, alias } = matchingCredits()
+  for (const order of [claims, [...claims].reverse()]) {
+    const groups = verifiedEmailGroups(profiles, rosterMap, order)
+    const aliases = builderAliases(groups, profiles)
+    assert.deepEqual([...aliases], [[alias.slug, primary.slug]])
+    const combined = combineBuilderProfiles(profiles, aliases)
+    assert.equal(combined.length, 2)
+    const ada = combined.find((p) => p.slug === primary.slug)
+    assert.equal(ada.name, 'Ada')
+    assert.deepEqual(ada.links, primary.links)
+    assert.equal(ada.image, '/ada.png')
+    assert.deepEqual(
+      new Set(ada.projectKeys),
+      new Set(['archive:one', 'submitted:two', 'submitted:three']),
+    )
+    assert.equal(ada.credits.length, 3)
+    assert.doesNotMatch(
+      JSON.stringify([combined, ...aliases, groups]),
+      /private-test-subject|a{64}|b{64}|rosterDigest|emailHash|accountId/,
+    )
+    const hiddenProof = profiles.map((p) => ({
+      ...p,
+      credits: p.credits.filter((c) => c.projectKey !== 'archive:one'),
+    }))
+    assert.equal(builderAliases(groups, hiddenProof).size, 0)
+  }
+})
+
+test('mismatched email proofs, key rotations, multiple owners, stale rosters and team collisions never join', () => {
+  const { profiles, rosterMap, claims, primary, alias } = matchingCredits()
+  const [a, b] = claims
+  for (const patch of [
+    { keyId: 'c'.repeat(64) },
+    { emailHash: 'c'.repeat(64) },
+    { accountId: 'other' },
+    { creditIndex: 7 },
+    { rosterDigest: 'stale' },
+    { projectKey: 'archive:missing' },
+  ])
+    assert.deepEqual(
+      verifiedEmailGroups(profiles, rosterMap, [a, { ...b, ...patch }]),
+      [],
+    )
+  const conflict = {
+    ...a,
+    projectKey: 'submitted:three',
+    rosterDigest: claimRosterDigest(rosterMap.get('submitted:three')),
+    accountId: 'other',
+  }
+  for (const hash of [a.emailHash, 'c'.repeat(64)])
+    assert.deepEqual(
+      verifiedEmailGroups(profiles, rosterMap, [
+        a,
+        b,
+        { ...conflict, emailHash: hash },
+      ]),
+      [],
+    )
+  assert.deepEqual(
+    verifiedEmailGroups(
+      [
+        primary,
+        { ...alias, projectKeys: [...alias.projectKeys, 'archive:one'] },
+      ],
+      rosterMap,
+      claims,
+    ),
+    [],
+  )
+})
