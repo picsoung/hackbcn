@@ -63,7 +63,7 @@ export function submittedProjectCard(
     href: projectListPath(locale, project.eventSlug, project.slug),
     image:
       project.imageUrl !== undefined
-        ? project.imageUrl || undefined
+        ? project.imageUrl || videoThumbnail(project.videoUrl)
         : project.screenshotKey
           ? `/api/live/${encodeURIComponent(project.eventSlug)}/projects/${encodeURIComponent(project.slug)}/screenshot?v=${encodeURIComponent(project.screenshotKey)}`
           : videoThumbnail(project.videoUrl),
@@ -100,7 +100,7 @@ export function archivedProjectCard(
     href: `/${locale}/projects/${project.slug.split('/').map(encodeURIComponent).join('/')}`,
     image:
       project.data.projectImage !== undefined
-        ? project.data.projectImage || undefined
+        ? project.data.projectImage || videoThumbnail(project.data.youtubeLink)
         : project.data.thumbnailUrl || videoThumbnail(project.data.youtubeLink),
     creator:
       project.data.hackers?.map((person) => person.name).join(', ') ?? '',

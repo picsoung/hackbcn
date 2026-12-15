@@ -31,6 +31,12 @@ export default function EventConsole({
     [error, setError] = useState('')
   const demos = data.entries.filter((e) => e.demo),
     others = data.entries.filter((e) => !e.demo)
+  const sponsors = new Set([
+    ...data.sponsors,
+    ...data.entries.flatMap(
+      (entry) => entry.sponsorUsage?.map((answer) => answer.name) ?? [],
+    ),
+  ])
   async function update(input: Record<string, unknown>) {
     setBusy(true)
     setError('')
@@ -142,6 +148,34 @@ export default function EventConsole({
           </button>
         </form>
       </details>
+      {sponsors.size > 0 && (
+        <section>
+          <h2 className="mb-3 text-xl font-bold">{t.sponsorTools}</h2>
+          <dl className="flex flex-wrap gap-x-10 gap-y-3">
+            {Array.from(sponsors, (name) => {
+              const answers = data.entries.flatMap(
+                (entry) =>
+                  entry.sponsorUsage?.filter(
+                    (answer) => answer.name === name,
+                  ) ?? [],
+              )
+              return (
+                <div key={name}>
+                  <dt className="font-semibold">{name}</dt>
+                  <dd className="text-sm text-ink-dim">
+                    {t.sponsorStats
+                      .replace(
+                        '{yes}',
+                        String(answers.filter((answer) => answer.used).length),
+                      )
+                      .replace('{total}', String(answers.length))}
+                  </dd>
+                </div>
+              )
+            })}
+          </dl>
+        </section>
+      )}
       {error && (
         <p role="alert" className="text-accent">
           {error}
@@ -168,6 +202,16 @@ export default function EventConsole({
                   <p className="mt-1 line-clamp-2 break-words text-sm text-ink-dim">
                     {entry.content?.description}
                   </p>
+                  {!!entry.sponsorUsage?.length && (
+                    <p className="mt-1 text-sm">
+                      {entry.sponsorUsage
+                        .map(
+                          ({ name, used }) =>
+                            name + ' · ' + (used ? t.yes : t.no),
+                        )
+                        .join('  /  ')}
+                    </p>
+                  )}
                   <div className="mt-2 flex flex-wrap gap-4 text-sm">
                     {entry.content?.website && (
                       <a

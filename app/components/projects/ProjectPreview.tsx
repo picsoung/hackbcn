@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { CodeBracketIcon } from '@heroicons/react/24/outline'
+import ProjectCover from './ProjectCover'
 
 export default function ProjectPreview({
   src,
@@ -23,15 +23,7 @@ export default function ProjectPreview({
           className="h-full w-full object-cover"
         />
       ) : (
-        <div
-          className="flex h-full items-center justify-center"
-          aria-label={`${name} demo`}
-        >
-          <CodeBracketIcon
-            className="h-12 w-12 opacity-50"
-            aria-hidden="true"
-          />
-        </div>
+        <ProjectCover name={name} />
       )}
     </div>
   )

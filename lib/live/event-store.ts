@@ -16,6 +16,7 @@ import {
   type ProjectReference,
 } from '@/lib/projects/ownership'
 import { getLiveEvent, LIVE_EVENTS } from './config'
+import { sponsorQuestions } from './sponsor-questions'
 import {
   availability,
   eventWindow,
@@ -315,6 +316,7 @@ export async function eventAdmin(user: IdentityUser, slug: string) {
       key: eventEntries.projectKey,
       demo: eventEntries.demo,
       presented: eventEntries.presented,
+      sponsorUsage: eventEntries.sponsorUsage,
       content: projectContent.currentContent,
       status: projectContent.status,
     })
@@ -332,6 +334,7 @@ export async function eventAdmin(user: IdentityUser, slug: string) {
     .orderBy(asc(eventEntries.submittedAt))
   return {
     entries,
+    sponsors: sponsorQuestions(event.slug),
     perks,
     managed: !!managedLovable(slug),
     attendance: attendance.n,
