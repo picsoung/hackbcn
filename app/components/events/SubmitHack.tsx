@@ -23,6 +23,7 @@ import { eventRequest } from './participation-api'
 
 type Saved = { projectKey: string; revision: number; submitted: boolean }
 export default function SubmitHack({
+  sponsors,
   initial,
   locale,
   slug,
@@ -33,6 +34,7 @@ export default function SubmitHack({
   schedule,
   now: initialNow,
 }: {
+  sponsors: string[]
   initial: EntryDraft
   locale: string
   slug: string
@@ -66,6 +68,9 @@ export default function SubmitHack({
   const busy = !!pending && pending !== 'draft'
   const data = {
     ...draft,
+    sponsorUsage: (draft.sponsorUsage ?? []).filter((answer) =>
+      sponsors.includes(answer.name),
+    ),
     teammates: draft.teammates.map((s) => s.trim()).filter(Boolean),
   }
   function change(next: Partial<EntryDraft>) {
@@ -221,6 +226,54 @@ export default function SubmitHack({
           uploading={uploading}
           setUploading={setUploading}
         />
+        {sponsors.length > 0 && (
+          <fieldset className="min-w-0 border-y border-ink/15 py-4">
+            <legend className="pr-3 font-semibold">
+              {t.sponsorTools}{' '}
+              <span className="text-sm font-normal text-ink-dim">
+                ({ui.optional})
+              </span>
+            </legend>
+            <p className="mb-2 text-sm text-ink-dim">{t.sponsorHint}</p>
+            {sponsors.map((name) => {
+              const label = t.sponsorQuestion.replace('{sponsor}', () => name)
+              const selected = data.sponsorUsage.find(
+                (answer) => answer.name === name,
+              )?.used
+              return (
+                <div
+                  key={name}
+                  role="group"
+                  aria-label={label}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2"
+                >
+                  <span className="min-w-0 flex-1 basis-40 break-words text-sm font-medium">
+                    {label}
+                  </span>
+                  <div className="flex gap-2">
+                    {[true, false].map((used) => (
+                      <button
+                        key={String(used)}
+                        type="button"
+                        aria-pressed={selected === used}
+                        className="min-h-11 min-w-16 border border-ink/30 px-3 text-sm font-semibold hover:border-accent focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-ground"
+                        onClick={() => {
+                          const next = data.sponsorUsage.filter(
+                            (answer) => answer.name !== name,
+                          )
+                          if (selected !== used) next.push({ name, used })
+                          change({ sponsorUsage: next })
+                        }}
+                      >
+                        {used ? t.yes : t.no}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+          </fieldset>
+        )}
         <label className="block text-sm font-medium">
           {t.credit}
           <input

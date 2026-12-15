@@ -2,7 +2,9 @@ import { hubCopy } from '@/data/event-hub'
 import type { LiveEvent } from './config'
 import type { ProjectEditContent } from '../projects/edit-content'
 
+export type SponsorAnswer = { name: string; used: boolean }
 export type EntryDraft = ProjectEditContent & {
+  sponsorUsage?: SponsorAnswer[]
   credit: string
   teammates: string[]
   publish: boolean

@@ -6,6 +6,7 @@ import { getCommunityProfile } from '@/lib/community/profile-store'
 import { hubCopy } from '@/data/event-hub'
 import { availability, editPath, eventTime } from '@/lib/live/participation'
 import { readEntry } from '@/lib/live/entries'
+import { sponsorQuestions } from '@/lib/live/sponsor-questions'
 import { publicWindow, canRequestDemo } from '@/lib/live/event-store'
 import { getDb } from '@/db'
 import AuthShell from '../auth/AuthShell'
@@ -84,6 +85,7 @@ export default async function SubmissionPage({
   return (
     <AuthShell wide>
       <SubmitHack
+        sponsors={sponsorQuestions(slug)}
         key={entry?.id ?? slug}
         slug={slug}
         locale={locale}

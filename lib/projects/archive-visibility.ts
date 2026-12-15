@@ -11,6 +11,7 @@ import {
 import { projectReference } from './ownership'
 import { approvedProjectContent, applyArchiveContent } from './approved-content'
 import { publicArchiveCreators } from './creator-privacy'
+import { withArchivePreviews } from './website-preview'
 
 /** Resolve privacy before any content is passed to a public component. Fail closed on DB errors. */
 export async function getPublicArchivedProjects() {
@@ -44,7 +45,7 @@ export async function getPublicArchivedProjects() {
       .map((project) =>
         applyArchiveContent(project, approved.get(`archive:${project.slug}`)),
       ),
-  )
+  ).then(withArchivePreviews)
 }
 
 export async function getPublicArchivedProjectsByEvent(eventSlug: string) {
@@ -78,7 +79,7 @@ export async function getPublicArchivedProject(
             source,
             (await approvedProjectContent([reference.key])).get(reference.key),
           ),
-        ])
+        ]).then(withArchivePreviews)
       )[0]
     : null
 }

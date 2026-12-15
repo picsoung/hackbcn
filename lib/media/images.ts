@@ -4,7 +4,7 @@ import { imageType } from '../live/media'
 import { MAX_IMAGE_BYTES, IMAGE_TYPES, ImageUploadError } from './shared'
 
 export { ImageUploadError } from './shared'
-export async function readImageBody(request: Request) {
+export async function readImageBody(request: Request | Response) {
   if (
     !IMAGE_TYPES.includes(
       request.headers.get('content-type')?.split(';')[0] ?? '',

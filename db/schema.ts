@@ -1,4 +1,4 @@
-import type { EntryDraft } from '../lib/live/participation'
+import type { EntryDraft, SponsorAnswer } from '../lib/live/participation'
 import { sql } from 'drizzle-orm'
 import {
   boolean,
@@ -526,6 +526,7 @@ export const eventParticipants = pgTable(
     ),
   ],
 )
+
 export const eventEntries = pgTable(
   'event_entries',
   {
@@ -538,6 +539,7 @@ export const eventEntries = pgTable(
     }),
     projectKey: text('project_key').notNull().unique(),
     draft: jsonb().$type<EntryDraft>(),
+    sponsorUsage: jsonb('sponsor_usage').$type<SponsorAnswer[]>(),
     revision: integer().notNull().default(0),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()

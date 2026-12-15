@@ -1,4 +1,36 @@
 const lines = {
+  websitePreview: [
+    'No picture or video? If you publish your project, we may use a screenshot of your public website as the cover.',
+    '¿No tienes imagen ni vídeo? Si publicas tu proyecto, podemos usar una captura de tu web pública como portada.',
+    'No tens imatge ni vídeo? Si publiques el projecte, podem fer servir una captura del teu web públic com a portada.',
+    'Pas d’image ni de vidéo ? Si vous publiez votre projet, nous pourrons utiliser une capture de votre site public comme couverture.',
+  ],
+  sponsorTools: [
+    'Sponsor tools',
+    'Herramientas de patrocinadores',
+    'Eines dels patrocinadors',
+    'Outils des sponsors',
+  ],
+  sponsorQuestion: [
+    'Did you use {sponsor}?',
+    '¿Usaste {sponsor}?',
+    'Has fet servir {sponsor}?',
+    'Avez-vous utilisé {sponsor} ?',
+  ],
+  sponsorHint: [
+    'Only organisers see your answers. Select an answer again to clear it.',
+    'Solo la organización verá tus respuestas. Pulsa de nuevo para borrar una respuesta.',
+    'Només l’organització veurà les respostes. Torna a prémer una resposta per esborrar-la.',
+    'Seule l’équipe organisatrice verra vos réponses. Appuyez à nouveau pour effacer une réponse.',
+  ],
+  sponsorStats: [
+    'Yes · {yes} / Answered · {total}',
+    'Sí · {yes} / Respuestas · {total}',
+    'Sí · {yes} / Respostes · {total}',
+    'Oui · {yes} / Réponses · {total}',
+  ],
+  yes: ['Yes', 'Sí', 'Sí', 'Oui'],
+  no: ['No', 'No', 'No', 'Non'],
   activeEvents: [
     'Active events',
     'Eventos activos',

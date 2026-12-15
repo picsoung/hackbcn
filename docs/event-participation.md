@@ -23,6 +23,24 @@ Add the public event content and a matching entry in `lib/live/config.ts`. Set `
 
 Use the [preview and release workflow](deployment-flow.md). Configure private values independently in each database. Never copy production codes into preview.
 
+## Sponsor questions
+
+The submission form asks “Did you use …?” once per name in the event’s `sponsors` list. Keep the sponsor name stable during the event. Set `askUsage: false` on a sponsor to keep its logo and skip its question. Partners, venues and community sponsors have separate lists. An empty list hides the section.
+
+Builders can select Yes, No or leave a question unanswered. Selecting the same answer again clears it. Drafts remember the choices. After submission, **Admin → Events → Sponsor tools** shows how many projects answered Yes and how many answered at all. Skipped questions and older submissions with no responses stay out of both counts. Individual responses are visible to organisers alongside the entries. They stay separate from public project details, tags and social exports.
+
+## Automatic project covers
+
+When a published project has no picture or video, the site shows a pixel character based on the project name. If the builder provided a public HTTPS demo, a background job can replace that artwork with a screenshot. This also covers existing published projects. Repository links, credentials, query strings, fragments, explicit IP addresses and nonstandard ports are excluded. The app sends the eligible URL to [Cloudflare Browser Run](https://developers.cloudflare.com/browser-run/quick-actions/screenshot-endpoint/) for rendering. The submission flow never waits for the renderer.
+
+To enable captures, apply the database migrations and set three Netlify environment variables for production Functions only.
+
+- `HACKBARNA_BROWSER_ACCOUNT_ID` is the Cloudflare account ID.
+- `HACKBARNA_BROWSER_TOKEN` is an API token with **Browser Run – Edit** scoped to that account.
+- `HACKBARNA_PREVIEW_JOB_TOKEN` is a separate random 32-byte secret encoded as 64 hexadecimal characters. It authenticates the scheduled function to the internal job endpoint.
+
+The scheduler tries one website every 15 minutes. For an HTTP link it only tries the HTTPS version. A failed URL is retried after six hours, up to three attempts in total. The worker stores a compressed WebP in the private `project-previews` Netlify Blobs store. The key combines the project and its secure URL. Previously saved covers work without Cloudflare credentials. The image route checks the current public listing and website on each request. Hiding the project or link, changing the website, or adding media stops the old screenshot from being served. When no screenshot is available, the pixel cover stays in place.
+
 ## Verification
 
 Run the CI checks against the disposable localhost `hackbarna_test` database with all migrations applied. The ownership integration suite runs `tests/event-participation.cjs`. After a production build, `node --conditions=react-server tests/organiser-routes.integration.cjs --event` runs the signed-in mobile flow in Chromium. It shifts time only in the local test process and its Next server, uses fixture accounts and a test offer, blocks third-party browser requests and disables notifications. Check signed-out event, submission and admin routes on the fixed preview before release.
