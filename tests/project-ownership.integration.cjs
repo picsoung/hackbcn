@@ -166,7 +166,7 @@ async function main() {
       'http://localhost:8888/auth/callback'
     process.env.HACKBARNA_SESSION_KEY = 'd'.repeat(64)
     await verifyEmailUniqueness(database, tables, actor, eq)
-    await require('./website-previews.cjs')(database, tables)
+    await require('./website-previews.cjs')(database, tables, organiser)
     const store = require('../lib/projects/ownership-store.ts'),
       proof = require('../lib/projects/email-proof.ts'),
       { importProjectEvidence } = require('../lib/projects/evidence-import.ts')
