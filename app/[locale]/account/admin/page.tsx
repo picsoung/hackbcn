@@ -112,7 +112,7 @@ export default async function OrganiserPage({
     return (
       credits.length > 0 &&
       match(
-        `${builder.name} ${builder.bio ?? ''} ${Object.values(builder.links).join(' ')} ${credits.map(({ project }) => `${project.name} ${project.description} ${project.eventName}`).join(' ')}`,
+        `${builder.name} ${builder.creatorPrivacy.sources.map((source) => source.name).join(' ')} ${builder.bio ?? ''} ${Object.values(builder.links).join(' ')} ${credits.map(({ project }) => `${project.name} ${project.description} ${project.eventName}`).join(' ')}`,
       ) &&
       (!status ||
         (status === 'pending'

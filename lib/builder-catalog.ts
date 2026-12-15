@@ -8,6 +8,10 @@ import {
   builderProfilePath,
 } from './builders'
 import { claimedBuilderDisplays } from './community/claimed-profiles'
+import {
+  combineBuilderProfiles,
+  builderAliases,
+} from './community/builder-matches'
 import { applyClaimedDisplays } from './community/claimed-display'
 import { applyBuilderDisplays } from './community/builder-display'
 import { builderDisplayOverrides } from './community/builder-profiles'
@@ -30,17 +34,23 @@ export async function getBuilderCatalog(locale: string) {
   const projects = await getProjectCatalog(locale)
   const sourceProfiles = sourceBuilderProfiles(projects)
   const privacy = await creatorPrivacyContext()
+  // Only surviving, publicly visible source credits can establish a redirect.
+  const aliases = builderAliases(
+    privacy.emailGroups,
+    sourceProfiles,
+    privacy.publicProfiles,
+  )
+  const combined = combineBuilderProfiles(sourceProfiles, aliases)
   const profiles = applyClaimedDisplays(
     applyBuilderDisplays(
-      sourceProfiles,
-      await builderDisplayOverrides(
-        sourceProfiles.map((profile) => profile.slug),
-      ),
+      combined,
+      await builderDisplayOverrides(combined.map((profile) => profile.slug)),
     ),
     privacy.rosters,
     await claimedBuilderDisplays(projects.map((project) => project.key)),
   )
   return {
+    aliases,
     profiles: profiles.map((profile) =>
       maskBuilderFields(profile, globalBuilderFields(privacy, profile.credits)),
     ),
@@ -53,7 +63,8 @@ export async function getProjectPageContext(
   builders: ProjectBuilder[],
   locale: string,
 ) {
-  const { profiles, projects } = await getBuilderCatalog(locale)
+  const { profiles, projects, aliases } = await getBuilderCatalog(locale)
+  const combined = new Set(Array.from(aliases.values()))
   return {
     related: relatedProjectCards(current, projects),
     builders: builders.flatMap((builder, index) => {
@@ -67,16 +78,15 @@ export async function getProjectPageContext(
         maskBuilderFields(
           {
             ...builder,
-            ...(profile?.claimed || profile?.edited
+            ...(profile.claimed || profile.edited || combined.has(profile.slug)
               ? {
                   name: profile.name,
                   image: profile.image,
                   links: profile.links,
                 }
               : {}),
-            href: profile
-              ? builderProfilePath(locale, profile.slug)
-              : undefined,
+            profileSlug: profile.slug,
+            href: builderProfilePath(locale, profile.slug),
           },
           builder.hiddenFields ?? [],
         ),

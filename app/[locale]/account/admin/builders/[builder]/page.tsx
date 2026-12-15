@@ -11,6 +11,7 @@ import {
 } from '@/lib/projects/ownership'
 import { organiserBuilderEditor } from '@/lib/admin/profiles'
 import { organiserCopy } from '@/data/organiser'
+import { privacyCopy } from '@/data/privacy-controls'
 
 export const dynamic = 'force-dynamic'
 export function generateMetadata({ params }: { params: { locale: string } }) {
@@ -43,6 +44,9 @@ export default async function BuilderEditor({
       notFound()
     throw error
   }
+  if (params.builder !== data.builder.slug)
+    redirect(`/${locale}/account/admin/builders/${data.builder.slug}`)
+  const sources = data.builder.creatorPrivacy.sources
   return (
     <AccountWorkspace locale={locale} active="organiser" organiser>
       <Link
@@ -68,10 +72,19 @@ export default async function BuilderEditor({
         initial={data.profile}
         admin={{ builder: params.builder, version: data.version }}
       />
-      <CreatorPrivacyControls
-        initial={data.builder.creatorPrivacy}
-        locale={locale}
-      />
+      {sources.length > 1 && (
+        <p className="mt-8 max-w-2xl text-sm leading-relaxed text-ink-dim">
+          {privacyCopy(locale).linkedHelp}
+        </p>
+      )}
+      {sources.map(({ name, setting }) => (
+        <CreatorPrivacyControls
+          key={setting.subjectKey}
+          name={sources.length > 1 ? name : undefined}
+          initial={setting}
+          locale={locale}
+        />
+      ))}
       <section className="mt-12 border-t border-ink/15 pt-6">
         <h2 className="text-xl font-semibold">{copy.profileProjects}</h2>
         <ul className="mt-3 divide-y divide-ink/15">

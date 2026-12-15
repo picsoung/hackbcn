@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { getBuilderCatalog } from '@/lib/builder-catalog'
 import { builderProfilePath } from '@/lib/builders'
 import { groupProjectCards } from '@/lib/project-cards'
@@ -19,8 +19,9 @@ export const dynamic = 'force-dynamic'
 type Params = { params: { locale: string; builder: string } }
 
 export async function generateMetadata({ params }: Params) {
-  const { profiles } = await getBuilderCatalog(params.locale)
-  const profile = profiles.find((builder) => builder.slug === params.builder)
+  const { profiles, aliases } = await getBuilderCatalog(params.locale)
+  const slug = aliases.get(params.builder) ?? params.builder
+  const profile = profiles.find((builder) => builder.slug === slug)
   if (!profile) notFound()
   const metadata = projectMetadata(
     builderProfilePath(params.locale, profile.slug),
@@ -45,7 +46,9 @@ export async function generateMetadata({ params }: Params) {
 }
 
 export default async function BuilderPage({ params }: Params) {
-  const { profiles, projects } = await getBuilderCatalog(params.locale)
+  const { profiles, projects, aliases } = await getBuilderCatalog(params.locale)
+  const target = aliases.get(params.builder)
+  if (target) redirect(builderProfilePath(params.locale, target))
   const profile = profiles.find((builder) => builder.slug === params.builder)
   if (!profile) notFound()
   const owned = new Set(profile.projectKeys)

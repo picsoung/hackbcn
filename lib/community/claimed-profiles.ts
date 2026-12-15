@@ -8,14 +8,14 @@ import {
   identityAccounts,
 } from '@/db/schema'
 import type { ClaimedDisplay } from './claimed-display'
-import type { BuilderBinding } from '../projects/privacy-model'
+import type { VerifiedEmailBinding } from './builder-matches'
 
 /** Permission binding does not require a saved public community profile. */
 export async function verifiedBuilderBindings(
   projectKeys: string[],
   database: Pick<ReturnType<typeof getDb>, 'select'> = getDb(),
   lock = false,
-): Promise<BuilderBinding[]> {
+): Promise<VerifiedEmailBinding[]> {
   if (!projectKeys.length) return []
   const query = database
     .select({
@@ -23,6 +23,8 @@ export async function verifiedBuilderBindings(
       creditIndex: projectClaimEvidence.creditIndex,
       rosterDigest: projectClaimEvidence.rosterDigest,
       accountId: projectClaims.accountId,
+      keyId: projectClaimEvidence.keyId,
+      emailHash: projectClaimEvidence.emailHash,
     })
     .from(projectClaims)
     .innerJoin(
@@ -72,6 +74,10 @@ export async function claimedBuilderDisplays(
       eq(communityProfiles.accountId, projectClaims.accountId),
     )
     .innerJoin(
+      identityAccounts,
+      eq(identityAccounts.id, projectClaims.accountId),
+    )
+    .innerJoin(
       projectClaimEvidence,
       and(
         eq(projectClaimEvidence.id, projectClaims.evidenceId),
@@ -83,6 +89,7 @@ export async function claimedBuilderDisplays(
         inArray(projectClaims.projectKey, projectKeys),
         eq(projectClaims.status, 'verified'),
         eq(projectClaims.verificationMethod, 'email'),
+        eq(identityAccounts.emailVerified, true),
         isNull(projectClaimEvidence.disabledAt),
       ),
     )

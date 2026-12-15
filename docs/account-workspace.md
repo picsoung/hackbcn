@@ -13,9 +13,11 @@ The editor also provides immediate privacy controls to verified teammates and or
 
 ## Verified public profiles
 
+The website accepts one Digest subject per verified email. Migration `20261215000100_verified_email_uniqueness` enforces this across concurrent sign-ins, ignoring capitalization and surrounding whitespace. Missing and unverified addresses do not reserve an email. A conflict blocks the incoming sign-in or revokes the conflicting refresh session. The original account, its projects and its permissions stay with the original subject.
+
 A saved community profile updates the public builder page and project-detail credit only after an unambiguous email claim binds the account to that exact original credit. Pending/revoked claims, disabled or stale roster evidence and conflicting accounts never apply public profile changes. An organiser-approved project membership alone cannot identify which teammate's profile to change; that needs an explicit credit assignment in a later organiser flow.
 
-The builder directory groups the original reviewed source credits before applying display changes. Editing a name or social link therefore keeps the existing builder URL and cannot merge another builder's identity. A cleared avatar/link is respected, and only public fields reach page components. The builder's saved bio appears on their profile page. Hidden projects never enter the public binding lookup.
+The [builder directory](builder-profiles.md#identity-and-privacy) groups reviewed source credits and matching verified claims before applying display changes. Editing a name or social link therefore keeps the existing builder URL and cannot merge another builder's identity. A cleared avatar/link is respected, and only public fields reach page components. The builder's saved bio appears on their profile page. Hidden projects can preserve stricter privacy choices but cannot create public links between profiles.
 
 ## Edit publication
 

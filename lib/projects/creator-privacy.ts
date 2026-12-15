@@ -4,6 +4,8 @@ import { getDb } from '@/db'
 import { creatorPrivacy, liveProjects, projectVisibility } from '@/db/schema'
 import { getBuiltProjects, type Project } from '@/app/helpers/projects'
 import { buildBuilderDirectory } from '@/lib/builders'
+import { verifiedBuilderBindings } from '@/lib/community/claimed-profiles'
+import { verifiedEmailGroups } from '@/lib/community/builder-matches'
 import { projectBuilder } from '@/lib/project-detail'
 import { projectHackers, type ProjectHacker } from '@/lib/live/validate'
 import { getLiveEvent, isHiddenProject } from '@/lib/live/config'
@@ -78,16 +80,6 @@ export async function creatorPrivacyContext(
       ),
     ),
   )
-  const hiddenSubjects = new Set(
-    states.filter((state) => state.hidden).map((state) => state.subjectKey),
-  )
-  const hiddenCredits = new Set(
-    profiles
-      .filter((profile) => hiddenSubjects.has(`builder:${profile.slug}`))
-      .flatMap((profile) =>
-        profile.credits.map((credit) => `${credit.projectKey}:${credit.index}`),
-      ),
-  )
   const rosters = new Map(
     entries.map((entry) => [
       entry.projectKey,
@@ -97,14 +89,29 @@ export async function creatorPrivacyContext(
       })),
     ]),
   )
+  const bindings = await verifiedBuilderBindings(
+    Array.from(rosters.keys()),
+    database,
+  )
+  const emailGroups = verifiedEmailGroups(profiles, rosters, bindings)
+  // Keep the original policy subjects and revisions, including on hidden projects.
+  const policies = new Map(states.map((row) => [row.subjectKey, row]))
+  const builderPolicies = new Map(
+    profiles.map(({ slug }) => [slug, [policies.get(`builder:${slug}`)]]),
+  )
+  for (const { slugs } of emailGroups) {
+    const shared = slugs.map((slug) => policies.get(`builder:${slug}`))
+    for (const slug of slugs) builderPolicies.set(slug, shared)
+  }
   return {
     states,
-    policies: new Map(states.map((row) => [row.subjectKey, row])),
+    policies,
+    builderPolicies,
+    emailGroups,
     profiles,
+    publicProfiles,
     managementIdentities,
     identities,
-    hiddenSubjects,
-    hiddenCredits,
     rosters,
   }
 }
@@ -116,9 +123,14 @@ export function creditPrivacy(
 ) {
   const slug = context.managementIdentities.get(`${key}:${index}`)
   const rows = [
-    `project:${key}`,
-    ...(slug ? [`credit:${key}:${slug}`, `builder:${slug}`] : []),
-  ].map((subject) => context.policies.get(subject))
+    context.policies.get(`project:${key}`),
+    ...(slug
+      ? [
+          context.policies.get(`credit:${key}:${slug}`),
+          ...(context.builderPolicies.get(slug) ?? []),
+        ]
+      : []),
+  ]
   return {
     hidden: rows.some((row) => row?.hidden),
     hiddenFields: Array.from(
@@ -137,7 +149,9 @@ export function globalBuilderFields(
           `${credit.projectKey}:${credit.index}`,
         )
         return slug
-          ? (context.policies.get(`builder:${slug}`)?.hiddenFields ?? [])
+          ? (context.builderPolicies.get(slug) ?? []).flatMap(
+              (row) => row?.hiddenFields ?? [],
+            )
           : []
       }),
     ),
