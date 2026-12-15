@@ -78,6 +78,11 @@ export default async function AccountPage({
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-dim">
           {privacyCopy(locale).accountHelp}
         </p>
+        {privacy.some((item) => item.linked) && (
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-dim">
+            {privacyCopy(locale).linkedHelp}
+          </p>
+        )}
         {privacy.map((item) => (
           <CreatorPrivacyControls
             key={item.setting.subjectKey}

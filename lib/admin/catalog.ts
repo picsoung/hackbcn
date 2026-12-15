@@ -24,7 +24,16 @@ import type { IdentityUser } from '@/lib/auth/types'
 import { sourceBuilderProfiles } from '@/lib/builder-catalog'
 import { builderDisplayOverrides } from '@/lib/community/builder-profiles'
 import { applyBuilderDisplays } from '@/lib/community/builder-display'
-import { claimedBuilderDisplays } from '@/lib/community/claimed-profiles'
+import {
+  claimedBuilderDisplays,
+  verifiedBuilderBindings,
+} from '@/lib/community/claimed-profiles'
+import {
+  combineBuilderProfiles,
+  builderAliases,
+  verifiedEmailGroups,
+} from '@/lib/community/builder-matches'
+import { privacySetting } from '@/lib/projects/privacy-model'
 import { applyClaimedDisplays } from '@/lib/community/claimed-display'
 import { projectBuilder } from '@/lib/project-detail'
 
@@ -128,25 +137,41 @@ export async function organiserCatalog(user: IdentityUser, locale: string) {
     )
   const cards = projects.map((row) => row.project)
   const sourceProfiles = sourceBuilderProfiles(cards)
+  const rosters = new Map(
+    cards.map((project) => [project.key, project.hackers]),
+  )
+  const bindings = await verifiedBuilderBindings(Array.from(rosters.keys()))
+  const groups = verifiedEmailGroups(sourceProfiles, rosters, bindings)
+  const aliases = builderAliases(groups, sourceProfiles)
+  const combined = combineBuilderProfiles(sourceProfiles, aliases)
+  const profileSources = new Map<string, typeof sourceProfiles>()
+  const hiddenBuilders = new Set<string>()
+  for (const profile of sourceProfiles) {
+    const slug = aliases.get(profile.slug) ?? profile.slug
+    const group = profileSources.get(slug) ?? []
+    group.push(profile)
+    profileSources.set(slug, group)
+    if (privacyStates.get(`builder:${profile.slug}`)?.hidden)
+      hiddenBuilders.add(slug)
+  }
   const profiles = applyClaimedDisplays(
     applyBuilderDisplays(
-      sourceProfiles,
-      await builderDisplayOverrides(
-        sourceProfiles.map((profile) => profile.slug),
-      ),
+      combined,
+      await builderDisplayOverrides(combined.map((profile) => profile.slug)),
     ),
-    new Map(cards.map((project) => [project.key, project.hackers])),
+    rosters,
     await claimedBuilderDisplays(cards.map((project) => project.key)),
   )
   return {
     pendingClaims,
+    aliases,
     projects: projects.map((row) => ({
       ...row,
       hasHiddenCreators:
         row.creatorPrivacy.hidden ||
         sourceProfiles.some(
           (profile) =>
-            (privacyStates.get(`builder:${profile.slug}`)?.hidden ||
+            (hiddenBuilders.has(aliases.get(profile.slug) ?? profile.slug) ||
               privacyStates.get(`credit:${row.project.key}:${profile.slug}`)
                 ?.hidden) &&
             profile.projectKeys.includes(row.project.key),
@@ -155,11 +180,16 @@ export async function organiserCatalog(user: IdentityUser, locale: string) {
     profiles: profiles.map((profile) => ({
       ...profile,
       creatorPrivacy: {
-        subjectKey: `builder:${profile.slug}`,
-        hidden: privacyStates.get(`builder:${profile.slug}`)?.hidden ?? false,
-        hiddenFields:
-          privacyStates.get(`builder:${profile.slug}`)?.hiddenFields ?? [],
-        revision: privacyStates.get(`builder:${profile.slug}`)?.revision ?? 0,
+        hidden: hiddenBuilders.has(profile.slug),
+        sources: (profileSources.get(profile.slug) ?? []).map(
+          ({ name, slug }) => ({
+            name,
+            setting: privacySetting(
+              `builder:${slug}`,
+              privacyStates.get(`builder:${slug}`),
+            ),
+          }),
+        ),
       },
     })),
   }

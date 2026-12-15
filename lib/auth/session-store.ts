@@ -16,8 +16,25 @@ import type { IdentityConfig } from './identity-config'
 import type { IdentityCredentials, IdentityUser } from './types'
 import type { IdentitySessionStore } from './session-engine'
 
-async function saveAccount(user: IdentityUser, issuer: string) {
-  const [account] = await getDb()
+function verifiedEmailConflict(error: unknown) {
+  // Drizzle can wrap the PostgreSQL error. Don't include private query values in a response.
+  const cause = error instanceof Error && error.cause ? error.cause : error
+  return (
+    typeof cause === 'object' &&
+    cause !== null &&
+    'code' in cause &&
+    cause.code === '23505' &&
+    'constraint' in cause &&
+    cause.constraint === 'identity_accounts_verified_email_idx'
+  )
+}
+
+async function saveAccount(
+  database: Pick<ReturnType<typeof getDb>, 'insert'>,
+  user: IdentityUser,
+  issuer: string,
+) {
+  const [account] = await database
     .insert(accounts)
     .values({ ...user, issuer })
     .onConflictDoUpdate({
@@ -40,7 +57,13 @@ export async function createIdentitySession(
   user: IdentityUser,
   credentials: IdentityCredentials,
 ) {
-  await saveAccount(user, config.issuer)
+  try {
+    await saveAccount(getDb(), user, config.issuer)
+  } catch (error) {
+    if (verifiedEmailConflict(error))
+      throw new Error('Verified email already linked')
+    throw error
+  }
   const token = randomSessionToken()
   await getDb()
     .insert(sessions)
@@ -123,27 +146,47 @@ export function identitySessionStore(
       return rows.length === 1
     },
     async rotate(id, lease, user, credentials) {
-      const rows = await getDb()
-        .update(sessions)
-        .set({
-          credentials: seal(credentials, config.encryptionKey, 'credentials'),
-          refreshVersion: sql`${sessions.refreshVersion} + 1`,
-          refreshLease: null,
-          refreshLockedUntil: null,
+      try {
+        return await getDb().transaction(async (tx) => {
+          const rows = await tx
+            .update(sessions)
+            .set({
+              credentials: seal(
+                credentials,
+                config.encryptionKey,
+                'credentials',
+              ),
+              refreshVersion: sql`${sessions.refreshVersion} + 1`,
+              refreshLease: null,
+              refreshLockedUntil: null,
+            })
+            .where(
+              and(
+                eq(sessions.id, id),
+                eq(sessions.refreshLease, lease),
+                eq(sessions.accountId, user.id),
+                isNull(sessions.revokedAt),
+                gt(sessions.expiresAt, new Date()),
+              ),
+            )
+            .returning({ id: sessions.id })
+          if (rows.length !== 1) return false
+          await saveAccount(tx, user, config.issuer)
+          return true
         })
-        .where(
-          and(
-            eq(sessions.id, id),
-            eq(sessions.refreshLease, lease),
-            eq(sessions.accountId, user.id),
-            isNull(sessions.revokedAt),
-            gt(sessions.expiresAt, new Date()),
-          ),
-        )
-        .returning({ id: sessions.id })
-      if (rows.length !== 1) return false
-      await saveAccount(user, config.issuer)
-      return true
+      } catch (error) {
+        if (!verifiedEmailConflict(error)) throw error
+        // Never rotate credentials onto a previous identity after an email collision.
+        await getDb()
+          .update(sessions)
+          .set({
+            revokedAt: new Date(),
+            refreshLease: null,
+            refreshLockedUntil: null,
+          })
+          .where(and(eq(sessions.id, id), eq(sessions.refreshLease, lease)))
+        return false
+      }
     },
     async release(id, lease) {
       await getDb()

@@ -377,7 +377,7 @@ async function main() {
   ]
   let server,
     logs = ''
-  let ownerProofId
+  const ownerProofIds = []
   try {
     const tokens = await Promise.all(
       [admin, member].map((user) =>
@@ -803,7 +803,7 @@ async function main() {
         sourceDigest: 'c'.repeat(64),
       })
       .returning()
-    ownerProofId = proof.id
+    ownerProofIds.push(proof.id)
     await database.insert(projectClaims).values({
       projectKey: ownerProject,
       accountId: member.id,
@@ -844,7 +844,62 @@ async function main() {
       'photo',
       'bio',
     ])
+    const aliasProject = privacySubjects[2].slice('project:'.length)
+    const { buildBuilderDirectory } = require('../lib/builders.ts')
+    const aliasMaker = {
+      name: 'Private Route Creator',
+      linkedinUrl: 'https://www.linkedin.com/in/private-route-creator/',
+    }
+    const [alias] = buildBuilderDirectory([
+      {
+        projectKey: aliasProject,
+        builders: [
+          {
+            name: aliasMaker.name,
+            links: { linkedin: aliasMaker.linkedinUrl },
+          },
+        ],
+      },
+    ])
+    const [aliasProof] = await database
+      .insert(projectClaimEvidence)
+      .values({
+        projectKey: aliasProject,
+        creditIndex: 0,
+        emailHash: proof.emailHash,
+        keyId: proof.keyId,
+        rosterDigest: claimRosterDigest([aliasMaker]),
+        sourceDigest: 'd'.repeat(64),
+      })
+      .returning()
+    ownerProofIds.push(aliasProof.id)
+    await database.insert(projectClaims).values({
+      projectKey: aliasProject,
+      accountId: member.id,
+      status: 'verified',
+      verificationMethod: 'email',
+      evidenceId: aliasProof.id,
+    })
+    assert.equal((await read(`/en/builders/${alias.slug}`)).status, 404)
+    await changePrivacy(privacySubjects[2], false, 1)
+    const mergedSitemap = await (await fetch(`${origin}/sitemap.xml`)).text()
+    assert.ok(!mergedSitemap.includes(`/builders/${alias.slug}`))
+    assert.ok(mergedSitemap.includes('/builders/starklink-255870758bcc'))
     for (const locale of ['en', 'es', 'ca', 'fr']) {
+      const oldPage = await fetch(
+        `${origin}/${locale}/builders/${alias.slug}`,
+        { redirect: 'manual' },
+      )
+      assert.equal(oldPage.status, 307)
+      assert.equal(
+        new URL(oldPage.headers.get('location'), origin).pathname,
+        `/${locale}/builders/starklink-255870758bcc`,
+      )
+      const combinedPage = await (
+        await fetch(`${origin}/${locale}/builders/starklink-255870758bcc`)
+      ).text()
+      assert.ok(combinedPage.includes(liveSlug))
+      assert.ok(!combinedPage.includes('private-route-creator@example.test'))
       const edit = await read(
           `/${locale}/account/projects/edit?project=${encodeURIComponent(ownerProject)}`,
           1,
@@ -885,6 +940,7 @@ async function main() {
       assert.deepEqual(colin.sameAs, [])
     }
     await changeAsOwner(privacySubjects[1], true, 3)
+    assert.equal((await read(`/en/builders/${alias.slug}`)).status, 404)
     assert.equal(
       (await fetch(`${origin}/en/builders/starklink-255870758bcc`)).status,
       404,
@@ -956,10 +1012,10 @@ async function main() {
     await database
       .delete(identityAccounts)
       .where(inArray(identityAccounts.id, [admin.id, member.id]))
-    if (ownerProofId)
+    if (ownerProofIds.length)
       await database
         .delete(projectClaimEvidence)
-        .where(eq(projectClaimEvidence.id, ownerProofId))
+        .where(inArray(projectClaimEvidence.id, ownerProofIds))
     await database
       .delete(projectVisibilityAudit)
       .where(

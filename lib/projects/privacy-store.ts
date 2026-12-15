@@ -158,6 +158,9 @@ export async function accountPrivacyOptions(user: IdentityUser) {
     )
     .map((profile) => ({
       name: profile.name,
+      linked: context.emailGroups.some((group) =>
+        group.slugs.includes(profile.slug),
+      ),
       setting: privacySetting(
         `builder:${profile.slug}`,
         context.policies.get(`builder:${profile.slug}`),

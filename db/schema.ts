@@ -151,21 +151,31 @@ export const communityProfiles = pgTable('community_profiles', {
     .defaultNow(),
 })
 
-/** Private identity/session records. Public catalog queries never join these tables. */
-export const identityAccounts = pgTable('identity_accounts', {
-  id: uuid().primaryKey(), // Existing Digest Auth subject, not a new auth identity.
-  issuer: text().notNull(),
-  email: text(),
-  emailVerified: boolean('email_verified').notNull().default(false),
-  name: text(),
-  avatarUrl: text('avatar_url'),
-  createdAt: timestamp('created_at', { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-})
+/** Private identity records. Only the server can check individual claim bindings. */
+export const identityAccounts = pgTable(
+  'identity_accounts',
+  {
+    id: uuid().primaryKey(), // Existing Digest Auth subject, not a new auth identity.
+    issuer: text().notNull(),
+    email: text(),
+    emailVerified: boolean('email_verified').notNull().default(false),
+    name: text(),
+    avatarUrl: text('avatar_url'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('identity_accounts_verified_email_idx')
+      .on(
+        sql`nullif(lower(regexp_replace(${t.email}, '^[[:space:]]+|[[:space:]]+$', '', 'g')), '')`,
+      )
+      .where(sql`${t.emailVerified}`),
+  ],
+)
 
 export const identitySessions = pgTable(
   'identity_sessions',

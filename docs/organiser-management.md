@@ -8,6 +8,8 @@ Choose **Edit** to change the name, description, image, website or demo video us
 
 The **Builders** list includes historical credits as well as claimed profiles, including builders whose only projects are hidden. Edit a display name, bio, avatar, LinkedIn or GitHub. Builder details link back to their editable projects.
 
+Verified [email matches](builder-profiles.md#identity-and-privacy) appear as one builder. Search by either credited name. The editor uses the most complete source and shows the original privacy controls under each name. A global restriction on any source applies across the combined profile. To restore a field, check every linked source. Project-specific settings remain separate.
+
 ## Creator privacy
 
 Creator visibility is independent of project visibility:

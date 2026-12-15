@@ -33,6 +33,7 @@ export async function organiserBuilderEditor(
   if (!/^[a-z0-9-]{1,80}$/.test(slug))
     throw new ProjectAccessError('invalid', 422)
   const catalog = await organiserCatalog(user, locale)
+  slug = catalog.aliases.get(slug) ?? slug
   const builder = catalog.profiles.find((profile) => profile.slug === slug)
   if (!builder) throw new ProjectAccessError('not_found', 404)
   const bindings = await claimedBuilderDisplays(builder.projectKeys)
@@ -89,6 +90,7 @@ export async function saveOrganiserBuilder(
   }
   const current = await organiserBuilderEditor(user, slug, 'en')
   if (
+    current.builder.slug !== slug ||
     expectedVersion !== current.version ||
     profile.revision !== current.profile.revision
   )
