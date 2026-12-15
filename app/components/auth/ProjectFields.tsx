@@ -114,6 +114,11 @@ export default function ProjectFields({
             </label>
           ))}
         </div>
+        {!content.image && !content.video && (
+          <p className="mt-3 text-sm text-ink-dim">
+            {hubCopy(locale).websitePreview}
+          </p>
+        )}
       </fieldset>
     </div>
   )

@@ -117,6 +117,10 @@ module.exports = async function testParticipation({
     video: '',
     credit: 'Alice',
     teammates: ['Bob'],
+    sponsorUsage: [
+      { name: 'Lovable', used: true },
+      { name: 'Hanse', used: false },
+    ],
     publish: true,
     demo: false,
   }
@@ -201,7 +205,25 @@ module.exports = async function testParticipation({
     hub.lovable = undefined
     assert.deepEqual((await participantInfo(stranger, slug)).perks, {})
     hub.lovable = original.lovable
+    for (const sponsorUsage of [
+      [{ name: 'Itnig', used: true }],
+      [{ name: 'Hanse', used: 'true' }],
+      [draft.sponsorUsage[0], draft.sponsorUsage[0]],
+      { Lovable: true },
+    ])
+      await assert.rejects(
+        () =>
+          saveEntry(alice, slug, {
+            ...first,
+            draft: { ...draft, sponsorUsage },
+          }),
+        { code: 'invalid' },
+      )
     const saved = await saveEntry(alice, slug, first)
+    assert.deepEqual(
+      (await readEntry(alice, slug, first.id)).draft.sponsorUsage,
+      draft.sponsorUsage,
+    )
     const { projectReference } = require('../lib/projects/ownership.ts')
     for (const key of [saved.projectKey, 'submitted:' + slug + ':imported']) {
       assert.equal(await openEditWindow(database, projectReference(key)), null)
@@ -315,6 +337,9 @@ module.exports = async function testParticipation({
     )
     assert.equal((await myEntries(alice, slug, true)).length, 0)
     const board = await eventAdmin(organiser, slug)
+    assert.deepEqual(board.sponsors, ['Lovable', 'Hanse'])
+    assert.deepEqual(board.entries[0].sponsorUsage, draft.sponsorUsage)
+    assert.ok(!('sponsorUsage' in board.entries[0].content))
     assert.equal(board.entries.length, 1)
     assert.equal(board.entries[0].demo, true)
     await updateEvent(organiser, slug, {
@@ -359,6 +384,7 @@ module.exports = async function testParticipation({
     )
     await reviewProjectEdit(organiser, key, 3, 'approve', '')
     const published = await getPublicProject(slug, short)
+    assert(!('sponsorUsage' in published))
     assert.equal(published.tagline, 'New description')
     assert.equal(published.voteCount, 0)
     assert(!JSON.stringify(published).includes(alice.email))

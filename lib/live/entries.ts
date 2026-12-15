@@ -25,6 +25,7 @@ import { reviewText } from '@/lib/projects/review-notifications'
 import { assertMediaReference } from '@/lib/media/store'
 import { managedImageId } from '@/lib/media/shared'
 import { availability, type EntryDraft } from './participation'
+import { sponsorQuestions, sponsorAnswers } from './sponsor-questions'
 import {
   isId,
   requireMember,
@@ -35,7 +36,11 @@ import {
 function invalid(): never {
   throw new ProjectAccessError('invalid', 422)
 }
-function draftInput(raw: unknown, submit: boolean): EntryDraft {
+function draftInput(
+  raw: unknown,
+  submit: boolean,
+  sponsors: string[],
+): EntryDraft {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) invalid()
   const data = raw as Record<string, unknown>
   function field(value: unknown, max: number) {
@@ -71,6 +76,7 @@ function draftInput(raw: unknown, submit: boolean): EntryDraft {
     ...(submit ? validateProjectEdit(fields) : fields),
     credit: person(data.credit),
     teammates: data.teammates.map(person),
+    sponsorUsage: sponsorAnswers(data.sponsorUsage, sponsors),
     demo: data.demo,
     publish: data.publish,
   }
@@ -107,9 +113,9 @@ export async function saveEntry(
   )
     invalid()
   const submit = action === 'submit'
-  const draft = draftInput(input.draft, submit)
   return getDb().transaction(async (tx) => {
     const { event, window } = await lockedSettings(tx, slug)
+    const draft = draftInput(input.draft, submit, sponsorQuestions(event.slug))
     // The client keeps the same UUID across retries. A conflicting UUID owned by
     // someone else is never looked up outside the current account and event.
     if (revision === 0 && availability(window, Date.now()).submissions) {
@@ -160,12 +166,14 @@ export async function saveEntry(
         revision: next,
         updatedAt: now,
         draft: submit ? null : draft,
+        sponsorUsage: submit ? draft.sponsorUsage : null,
         submittedAt: submit ? now : null,
         demo: submit && draft.demo,
       })
       .where(eq(eventEntries.id, id))
     if (submit) {
-      const { credit, teammates, demo, publish, ...content } = draft
+      const { credit, teammates, demo, publish, sponsorUsage, ...content } =
+        draft
       const [profile] = await tx
         .select({ linkedin: communityProfiles.linkedinUrl })
         .from(communityProfiles)

@@ -1,5 +1,7 @@
 export interface Sponsor {
   name: string
+  /** Omit sponsors that do not provide a tool builders can use. */
+  askUsage?: boolean
   logo: string
   url: string
   width?: number
@@ -119,7 +121,8 @@ export const eventSponsors: EventSponsors = {
         logo: '/logos/hookdeck.svg',
         url: 'https://hookdeck.com',
         tier: 'silver',
-      },{
+      },
+      {
         name: 'runware',
         logo: '/logos/runware.svg',
         url: 'https://runware.ai/',
@@ -136,7 +139,8 @@ export const eventSponsors: EventSponsors = {
         logo: '/logos/slng.jpg',
         url: 'https://slng.ai/',
         tier: 'silver',
-      },{
+      },
+      {
         name: 'Mankind',
         logo: '/logos/mankind.svg',
         url: 'http://mankind.technology/',
@@ -178,7 +182,7 @@ export const eventSponsors: EventSponsors = {
         logo: '/logos/amazon-developer.svg',
         url: 'https://m.amazonappservices.com/events-react-get-started',
         tier: 'supergold',
-      }
+      },
     ],
   },
 }

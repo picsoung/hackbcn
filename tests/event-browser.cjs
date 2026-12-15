@@ -205,6 +205,13 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
     await newProject.click()
     const title = 'Gift browser fixture'
     await page.fill('input[name=name]', title)
+    const sponsorAnswer = (name, answer) =>
+      page
+        .getByRole('group', { name: 'Did you use ' + name + '?' })
+        .getByRole('button', { name: answer, exact: true })
+    await sponsorAnswer('Lovable', 'Yes').click()
+    await sponsorAnswer('Hanse', 'No').click()
+    assert.equal(await page.getByText('Did you use Itnig?').count(), 0)
     await page.fill(
       'textarea[name=description]',
       'A holiday puzzle made with friends.',
@@ -234,6 +241,20 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
     await resume.click()
     await page.waitForSelector('input[name=name]:enabled')
     assert.equal(await page.inputValue('input[name=name]'), title)
+    assert.equal(
+      await sponsorAnswer('Lovable', 'Yes').getAttribute('aria-pressed'),
+      'true',
+    )
+    assert.equal(
+      await sponsorAnswer('Hanse', 'No').getAttribute('aria-pressed'),
+      'true',
+    )
+    await sponsorAnswer('Hanse', 'No').click()
+    assert.equal(
+      await sponsorAnswer('Hanse', 'No').getAttribute('aria-pressed'),
+      'false',
+    )
+    await sponsorAnswer('Hanse', 'No').click()
     await mobile()
     assert.equal(
       await page.getByText(/room code|check in on the event page/i).count(),
@@ -321,6 +342,9 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
     await signIn(0)
     await page.goto(origin + '/en/account/admin/events')
     await page.getByRole('heading', { name: '1. ' + title }).waitFor()
+    await page.getByText('Lovable · Yes / Hanse · No').waitFor()
+    await page.getByText('Yes · 1 / Answered · 1').waitFor()
+    await page.getByText('Yes · 0 / Answered · 1').waitFor()
     await page
       .locator('summary')
       .filter({ hasText: /Room code/ })
@@ -362,6 +386,24 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
     assert.equal(await save.count(), 0)
     assert.equal(await page.getByText(deadline).count(), 0)
     await mobile()
+    await page.goto(origin + path + '/projects/' + project.split(':')[2])
+    const cover = page.locator(
+      '[data-project-media-placeholder] [data-project-cover]',
+    )
+    await cover.waitFor()
+    const bounds = await cover.locator('svg').boundingBox()
+    assert.ok(bounds.width > 60 && bounds.height > 60)
+    const artwork = await cover.locator('svg').innerHTML()
+    if (process.env.HACKBARNA_EVENT_SCREENSHOTS)
+      await cover.screenshot({
+        path: process.env.HACKBARNA_EVENT_SCREENSHOTS + '/cover.png',
+      })
+    await mobile()
+    await page.goto(origin + '/en/projects')
+    const cardCover = page.locator(
+      '[data-project-card="' + project + '"] [data-project-cover] svg',
+    )
+    assert.equal(await cardCover.innerHTML(), artwork)
     assert.deepEqual(errors, [])
     console.log(
       'PASS mobile event, language routes, private perks, draft recovery, submission, demo queue, first review, instant edits and deadline switch',

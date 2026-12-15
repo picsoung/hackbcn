@@ -1,6 +1,7 @@
 import 'server-only'
 import { applySubmittedContent } from '@/lib/projects/approved-content'
 import { publicSubmittedCreators } from '@/lib/projects/creator-privacy'
+import { withSubmittedPreviews } from '@/lib/projects/website-preview'
 import {
   and,
   desc,
@@ -149,6 +150,7 @@ export async function listProjects(
       ),
     )
     .then(publicSubmittedCreators)
+    .then(withSubmittedPreviews)
 }
 
 export async function listAllProjects(): Promise<PublicProject[]> {
@@ -165,6 +167,7 @@ export async function listAllProjects(): Promise<PublicProject[]> {
       ),
     )
     .then(publicSubmittedCreators)
+    .then(withSubmittedPreviews)
 }
 
 /** Private directory source; the organiser caller must authorize before calling. */
@@ -225,7 +228,7 @@ export async function getPublicProject(
           await applySubmittedContent([
             { ...project, hackers: projectHackers(project) },
           ]),
-        )
+        ).then(withSubmittedPreviews)
       )[0]
     : null
 }

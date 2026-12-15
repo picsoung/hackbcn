@@ -4,6 +4,7 @@ import { useState } from 'react'
 import type { ProjectMedia as Media } from '@/lib/project-detail'
 import { projectPageCopy } from '@/data/project-page'
 import ProjectVideo from './ProjectVideo'
+import ProjectCover from './ProjectCover'
 
 export default function ProjectMedia({
   media,
@@ -22,16 +23,8 @@ export default function ProjectMedia({
         data-project-media-placeholder
         className="hb-px hb-px-lg bg-band-2 p-2 sm:p-3"
       >
-        <div className="hb-px flex aspect-video flex-col items-center justify-center gap-4 bg-ground-raised px-6 text-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/brand/signet-white.svg"
-            alt=""
-            width={64}
-            height={64}
-            className="h-16 w-16 opacity-40"
-          />
-          <p className="text-sm text-ink-dim">{copy.noPreview}</p>
+        <div className="hb-px aspect-video overflow-hidden">
+          <ProjectCover name={name} />
         </div>
       </div>
     )
