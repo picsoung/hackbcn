@@ -29,6 +29,7 @@
     "@mdx-js/react": "^3.0.1",
     "@netlify/blobs": "^11.1.9",
     "@netlify/database": "^2.0.3",
+    "@netlify/functions": "^7.0.0",
     "@next/mdx": "^14.2.4",
     "@replexica/compiler": "^0.3.2",
     "@replexica/react": "^0.2.0",

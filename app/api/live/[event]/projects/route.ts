@@ -8,6 +8,8 @@ import {
 } from '@/lib/live/projects'
 import { validateProject } from '@/lib/live/validate'
 import { ensureVoterId } from '@/lib/live/voter'
+import { captureOnPublication } from '@/lib/projects/preview-worker'
+import { captureTarget } from '@/lib/projects/website-preview'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,6 +58,11 @@ export async function POST(req: Request, { params }: Params) {
     return NextResponse.json({ errors: result.errors }, { status: 422 })
 
   const row = await createProject(event.slug, result.value)
+  // Legacy wall submissions publish on insert, without an approval transition.
+  if (!result.value.videoUrl)
+    captureOnPublication(
+      captureTarget(`submitted:${event.slug}:${row.slug}`, result.value.url),
+    )
   // The builder votes for themselves on submit, so nobody starts on zero.
   await setVote(event.slug, row.slug, ensureVoterId(), true)
   return NextResponse.json(
