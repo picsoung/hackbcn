@@ -1,16 +1,12 @@
 import 'server-only'
-import { getPublicProject, listAllProjects } from '@/lib/live/projects'
+import { getContext } from '@netlify/functions'
+import { getPublicProject } from '@/lib/live/projects'
 import { normalizeImage, readImageBody } from '@/lib/media/images'
-import {
-  getPublicArchivedProject,
-  getPublicArchivedProjects,
-} from './archive-visibility'
 import { projectReference } from './ownership'
 import {
   previewKey,
   previewStore,
   submittedTarget,
-  archiveTarget,
   type CaptureTarget,
 } from './website-preview'
 
@@ -52,60 +48,60 @@ export async function renderWebsite(target: CaptureTarget) {
   return image
 }
 
-async function currentTarget(key: string) {
-  const ref = projectReference(key)
-  if (!ref) return null
-  if (ref.kind === 'archive') {
-    const project = await getPublicArchivedProject(ref.slug)
-    return project && archiveTarget(project)
-  }
+async function stillEligible(target: CaptureTarget) {
+  const ref = projectReference(target.projectKey)
+  if (ref?.kind !== 'submitted') return false
   const project = await getPublicProject(ref.event, ref.slug)
-  return project && submittedTarget(project)
+  return !!project && submittedTarget(project)?.digest === target.digest
 }
 
-/** Process at most one approved public website per scheduled invocation. */
-export async function captureNextPreview(render = renderWebsite) {
-  if (render === renderWebsite) browserConfig()
-  const projects = await listAllProjects()
-  const archive = await getPublicArchivedProjects()
-  const candidates = [
-    ...projects.map(submittedTarget),
-    ...archive.map(archiveTarget),
-  ].filter((target): target is CaptureTarget => !!target)
-  if (!candidates.length) return 'idle'
+/** One attempt per publication. Use only the approved URL, never a later edit. */
+export async function capturePreview(
+  target: CaptureTarget,
+  render = renderWebsite,
+) {
+  if (!(await stillEligible(target))) return 'skipped'
+  const { digest, projectKey } = target
   const store = previewStore()
-  // The list includes ETags even when the local Blobs server omits them on GET.
-  const { blobs } = await store.list()
-  const existing = new Map(blobs.map(({ key, etag }) => [key, etag]))
-  for (const target of candidates) {
-    const { digest, projectKey } = target
-    const key = previewKey(digest)
-    if (existing.has(key)) continue
-    const lock = 'attempts/' + digest
-    const etag = existing.get(lock)
-    const previous = etag ? await store.get(lock, { type: 'json' }) : null
-    const now = Date.now()
-    if (previous && (previous.attempts >= 3 || previous.nextAttemptAt > now))
-      continue
-    // Conditional writes prevent concurrent runs from rendering the same demo.
-    const reservation = await store.setJSON(
-      lock,
-      {
-        attempts: (previous?.attempts ?? 0) + 1,
-        nextAttemptAt: now + 6 * 3600000,
-      },
-      etag ? { onlyIfMatch: etag } : { onlyIfNew: true },
-    )
-    if (!reservation.modified) continue
-    if (await store.getMetadata(key)) return 'idle'
-    const image = await render(target)
-    // Recheck the approved URL and visibility after rendering.
-    if ((await currentTarget(projectKey))?.digest !== digest) return 'skipped'
-    const { modified } = await store.set(key, Uint8Array.from(image).buffer, {
+  const reservation = await store.setJSON(
+    'attempts/' + digest,
+    { attemptedAt: Date.now() },
+    { onlyIfNew: true },
+  )
+  if (!reservation.modified) return 'skipped'
+  const image = await render(target)
+  // Visibility, demo link and builder media can change during the render.
+  if (!(await stillEligible(target))) return 'skipped'
+  const { modified } = await store.set(
+    previewKey(digest),
+    Uint8Array.from(image).buffer,
+    {
       metadata: { projectKey },
       onlyIfNew: true,
-    })
-    return modified ? 'captured' : 'idle'
+    },
+  )
+  return modified ? 'captured' : 'skipped'
+}
+
+/** Call after commit. Cover generation must never delay or fail publication. */
+export function captureOnPublication(target: CaptureTarget | null) {
+  if (
+    !target ||
+    !process.env.HACKBARNA_BROWSER_ACCOUNT_ID ||
+    !process.env.HACKBARNA_BROWSER_TOKEN
+  )
+    return
+  try {
+    const context = getContext()
+    if (context.deploy.context !== 'production') return
+    context.waitUntil(
+      capturePreview(target).catch(() => {
+        console.warn(
+          'Project screenshot unavailable. Keeping the default cover.',
+        )
+      }),
+    )
+  } catch {
+    console.warn('No Netlify request context for project screenshot.')
   }
-  return 'idle'
 }

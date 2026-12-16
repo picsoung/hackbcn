@@ -25,24 +25,40 @@ import {
 import { validateProjectEdit, type ProjectEditContent } from './edit-content'
 import { assertProjectManager as membership } from './project-access'
 import { projectPrivacyOptions } from './privacy-store'
+import { captureOnPublication } from './preview-worker'
+import { captureTarget } from './website-preview'
 
 // Approval allows listing but never changes the builder's visibility preference.
 async function allowListing(
   tx: import('@/lib/live/event-store').Tx,
   key: string,
+  content: ProjectEditContent,
 ) {
   const ref = projectReference(key)
-  if (ref?.kind === 'submitted')
-    await tx
-      .update(liveProjects)
-      .set({ listingApproved: true })
-      .where(
-        and(
-          eq(liveProjects.eventSlug, ref.event),
-          eq(liveProjects.slug, ref.slug),
-          eq(liveProjects.listingApproved, false),
-        ),
-      )
+  if (ref?.kind !== 'submitted') return null
+  // Only the transaction that changes the approval flag may start a capture.
+  const [first] = await tx
+    .update(liveProjects)
+    .set({ listingApproved: true })
+    .where(
+      and(
+        eq(liveProjects.eventSlug, ref.event),
+        eq(liveProjects.slug, ref.slug),
+        eq(liveProjects.listingApproved, false),
+      ),
+    )
+    .returning({
+      visibility: liveProjects.visibility,
+      screenshot: liveProjects.screenshotKey,
+    })
+  if (
+    first?.visibility !== 'public' ||
+    first.screenshot ||
+    content.image ||
+    content.video
+  )
+    return null
+  return captureTarget(ref.key, content.website)
 }
 async function sourceContent(key: string): Promise<ProjectEditContent | null> {
   const ref = projectReference(key)
@@ -135,7 +151,7 @@ export async function saveProjectEdit(
     content = validateProjectEdit(input)
   if (!ref || !Number.isSafeInteger(revision) || revision < 0)
     throw new ProjectAccessError('invalid', 422)
-  return getDb().transaction(async (tx) => {
+  const { preview, ...result } = await getDb().transaction(async (tx) => {
     await membership(tx, user, ref.key)
     await assertMediaReference(content.image, user.id, 'project', ref.key, tx)
     const source = await sourceProject(ref.key, 'en', tx)
@@ -187,7 +203,7 @@ export async function saveProjectEdit(
       status,
       actorId: user.id,
     })
-    if (organiser) await allowListing(tx, ref.key)
+    const preview = organiser ? await allowListing(tx, ref.key, content) : null
     if (status === 'pending' && reviewNotificationSettings().enabled) {
       const baseline =
         state.approvedContent ??
@@ -233,8 +249,10 @@ export async function saveProjectEdit(
         },
       })
     }
-    return { revision: next, status }
+    return { revision: next, status, preview }
   })
+  captureOnPublication(preview)
+  return result
 }
 export async function projectEditsForReview(
   user: IdentityUser,
@@ -326,7 +344,7 @@ export async function reviewProjectEdit(
     note.length > 2000
   )
     throw new ProjectAccessError('invalid', 422)
-  return getDb().transaction(async (tx) => {
+  const { preview, ...result } = await getDb().transaction(async (tx) => {
     const [state] = await tx
       .select()
       .from(projectContent)
@@ -372,8 +390,13 @@ export async function reviewProjectEdit(
       actorId: user.id,
       note: note.trim(),
     })
-    if (status === 'approved') await allowListing(tx, key)
+    const preview =
+      status === 'approved'
+        ? await allowListing(tx, key, state.currentContent)
+        : null
     // Approval changes content only. It must never restore a hidden project.
-    return { revision: next, status }
+    return { revision: next, status, preview }
   })
+  captureOnPublication(preview)
+  return result
 }

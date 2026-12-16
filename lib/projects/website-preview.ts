@@ -76,7 +76,14 @@ async function attach<T>(
   if (!candidates.some(Boolean)) return rows
   let available: Set<string>
   try {
-    // One listing regardless of grid size, without downloading any image bytes.
+    // Project reads and capture checks only need a single metadata lookup.
+    const single = candidates[0]
+    if (rows.length === 1 && single) {
+      return (await previewStore().getMetadata(previewKey(single.digest)))
+        ? [apply(rows[0], previewPath(single.digest))]
+        : rows
+    }
+    // One listing for a grid, without downloading any image bytes.
     const { blobs } = await previewStore().list()
     available = new Set(blobs.map((blob) => blob.key))
   } catch {
