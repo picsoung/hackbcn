@@ -85,9 +85,14 @@ test('Slack alerts keep unreviewed text literal, omit personal email and link on
   )
   assert.equal(reviewText(null, 'Member'), 'Member')
 })
+test('both recovery jobs share one hourly database wake-up window', async () => {
+  const review = await import('../netlify/functions/review-notifications.mjs')
+  const contacts = await import('../netlify/functions/contact-preferences.mjs')
+  assert.equal(review.config.schedule, '0 * * * *')
+  assert.equal(contacts.config.schedule, review.config.schedule)
+})
 test('the Netlify cron bridge stays inert when disabled and never redirects its dispatcher credential', async () => {
   const bridge = await import('../netlify/functions/review-notifications.mjs')
-  assert.equal(bridge.config.schedule, '*/5 * * * *')
   const originalFetch = global.fetch
   const saved = { ...process.env }
   let calls = 0

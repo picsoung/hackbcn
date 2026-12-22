@@ -169,6 +169,7 @@ function publicBody(content: string, fields: PrivacyField[]) {
 }
 
 export async function publicArchiveCreators(projects: Project[]) {
+  if (!projects.length) return []
   const context = await creatorPrivacyContext()
   return projects.map((project) => {
     const key = `archive:${project.slug}`
@@ -237,6 +238,7 @@ export async function publicSubmittedCreators<
     hackers: ProjectHacker[]
   },
 >(projects: T[]): Promise<(T & { creatorCreditsHidden?: boolean })[]> {
+  if (!projects.length) return []
   const context = await creatorPrivacyContext()
   return projects.map((project) => {
     const key = `submitted:${project.eventSlug}:${project.slug}`

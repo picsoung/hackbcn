@@ -26,7 +26,7 @@ Apply `20261125224553_account_communications` through the normal Netlify migrati
 - `HACKBARNA_CONTACT_DISPATCH_TOKEN`: separate random 32-byte secret, encoded as 64 hex characters.
 - `HACKBARNA_CONTACT_SYNC_ENABLED=true`: enable only when releasing the feature.
 
-The credentials are stored in Netlify's production Functions context. The enable flag is true following the approved production release; preview and local environments have no live provider credentials. `netlify/functions/contact-preferences.mjs` runs every five minutes after a production deployment and calls the token-protected Next endpoint. The API also attempts the signed-in account's sync after a save. No campaign or reminder is scheduled by this feature.
+The credentials are stored in Netlify's production Functions context. Preview and local environments have no live provider credentials. After a successful save, the API immediately attempts to sync only the signed-in account. At the top of each UTC hour, `netlify/functions/contact-preferences.mjs` calls the token-protected Next endpoint to retry due work, in the same database activity window as review notifications. A failed or busy sync may wait until the next hourly run or longer during a backlog. No campaign or reminder is scheduled by this feature.
 
 Verification: `node --test tests/profile-claim-email.test.mjs tests/communication-preferences.test.cjs`; run `tests/communication-preferences.integration.cjs` with `--conditions=react-server` against a disposable loopback PostgreSQL database named `hackbarna_test`. Provider calls in tests use doubles and send no mail.
 

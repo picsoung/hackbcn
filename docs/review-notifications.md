@@ -10,7 +10,9 @@ During the submission window, editing a project awaiting first approval updates 
 
 ## Delivery
 
-The outbox row is inserted in the same database transaction as the edit/claim. Provider outages never undo a successfully saved edit. The Netlify scheduled function invokes a secret-protected Next endpoint every five minutes, allowing the notification database logic to remain inside Next’s server runtime.
+The submission, edit or claim and its outbox row commit in the same database transaction. After a successful commit, the production request uses Netlify’s `waitUntil` to run the dispatcher in the background. The response does not wait for Slack. A rollback, duplicate insert or already delivered first-listing alert starts no worker.
+
+At the top of each UTC hour, `review-notifications` calls the token-protected Next endpoint to recover due work. This covers provider outages, missed background tasks, busy workers and expired leases. New review requests can pick up eligible retries sooner. A retry becomes eligible after its backoff and may wait until the next hourly run or longer during a backlog. Keep this schedule aligned with contact sync so both checks share the same database activity window.
 
 Each delivery uses a lease and unique event key. Before posting it rechecks the current revision/claim generation and status. Superseded or already-reviewed changes are cancelled. Changing the webhook cancels queued deliveries for the old destination. A transport failure can leave delivery unconfirmed; Slack incoming webhooks offer no idempotency key, so a retry after such a failure can very occasionally duplicate a post. Normal retries and concurrent workers do not re-send acknowledged messages.
 
@@ -23,7 +25,7 @@ Deliveries are serialized with a database advisory lock and paced at one message
 3. Store the webhook as `HACKBARNA_REVIEW_SLACK_WEBHOOK` in Netlify, scoped to **production Functions only**. Do not paste it in a PR, source file or a public chat.
 4. Generate a separate 32-byte random value (64 hex characters) for `HACKBARNA_REVIEW_DISPATCH_TOKEN`, also scoped to production Functions. Never reuse the identity/session or project-claim keys.
 5. Set `HACKBARNA_REVIEW_NOTIFICATIONS_ENABLED=true` only for production Functions. Keep local and preview values disabled. The production identity callback must use `https://www.hackbarna.com` (or the apex equivalent).
-6. Deploy through preview, then the normal production release. The scheduled function `review-notifications` appears in Netlify Functions with a five-minute schedule. No alerts are live merely from editing the local repository.
+6. Deploy through preview, then the normal production release. Verify that Netlify Functions lists `review-notifications` and `contact-preferences` with the same hourly schedule (`0 * * * *`). Scheduled runs use the published deploy.
 7. Submit a small review request and confirm its Slack link opens the selected item after organiser sign-in. An app/webhook installation needs the workspace member’s Slack approval.
 
 The dedicated **HackBarna Reviews** app (`A0CLU2L820N`) was created and installed on November 25, 2026, in **picsoung-dev** (`picsoung.slack.com`), after the workspace owner removed unused apps. It has a posting-only incoming webhook for the private **#hackbarna** channel. Its webhook and the separate dispatcher key are stored as Netlify secrets for the **hackbarna** site's production Functions only. A single connection test was acknowledged by Slack and verified in the channel. Automatic delivery was enabled with the approved production release #74 on November 26, 2026. Preview, branch deploy and local contexts have no review notification variables configured.

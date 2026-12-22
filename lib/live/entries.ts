@@ -20,7 +20,7 @@ import {
   claimLookupKey,
   claimRosterDigest,
 } from '@/lib/projects/email-proof'
-import { enqueueReviewNotification } from '@/lib/projects/review-queue'
+import { reviewTransaction } from '@/lib/projects/review-queue'
 import { reviewText } from '@/lib/projects/review-notifications'
 import { assertMediaReference } from '@/lib/media/store'
 import { managedImageId } from '@/lib/media/shared'
@@ -113,7 +113,7 @@ export async function saveEntry(
   )
     invalid()
   const submit = action === 'submit'
-  return getDb().transaction(async (tx) => {
+  return reviewTransaction(async (tx, notify) => {
     const { event, window } = await lockedSettings(tx, slug)
     const draft = draftInput(input.draft, submit, sponsorQuestions(event.slug))
     // The client keeps the same UUID across retries. A conflicting UUID owned by
@@ -239,7 +239,7 @@ export async function saveEntry(
         status: 'pending',
         actorId: user.id,
       })
-      await enqueueReviewNotification(tx, {
+      await notify({
         key: 'edit:' + key + ':1',
         projectKey: key,
         revision: 1,

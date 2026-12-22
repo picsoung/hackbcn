@@ -1,8 +1,16 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 # Enable the Next.js runtime for both GitHub builds and local CLI deployments.
 # Leave the adapter version unpinned so Netlify manages updates.
 [build]
   command = "npm run build"
   publish = ".next"
+  # Skip only production changes confined to documentation, tests or CI.
+  # Missing history, previews and same-commit rebuilds must still build.
+  ignore = '''
+    [[ "$CONTEXT" == production && -n "$CACHED_COMMIT_REF" && -n "$COMMIT_REF" && "$CACHED_COMMIT_REF" != "$COMMIT_REF" ]] || exit 1
+    git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ':!README.md' ':!docs/' ':!tests/' ':!.github/' || exit 1
+  '''
 
 [build.environment]
   NODE_VERSION = "24"

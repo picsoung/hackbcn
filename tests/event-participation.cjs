@@ -3,6 +3,7 @@ const { randomUUID } = require('node:crypto')
 const { eq } = require('drizzle-orm')
 module.exports = async function testParticipation({
   database,
+  reviewRequest,
   alice,
   bob,
   stranger,
@@ -302,10 +303,14 @@ module.exports = async function testParticipation({
     process.env.HACKBARNA_REVIEW_NOTIFICATIONS_ENABLED = 'true'
     process.env.HACKBARNA_REVIEW_SLACK_WEBHOOK =
       'https://hooks.slack.com/services/TEST/TEST/TEST'
-    const [result, retry] = await Promise.all([
-      saveEntry(alice, slug, submit),
-      saveEntry(alice, slug, submit),
-    ])
+    const [result, retry] = await reviewRequest(
+      () =>
+        Promise.all([
+          saveEntry(alice, slug, submit),
+          saveEntry(alice, slug, submit),
+        ]),
+      1,
+    )
     assert.deepEqual(result, retry)
     const key = result.projectKey,
       short = key.split(':')[2]
@@ -314,6 +319,7 @@ module.exports = async function testParticipation({
       .from(reviewNotifications)
       .where(eq(reviewNotifications.projectKey, key))
     assert.equal(notifications.length, 1)
+    assert.equal(notifications[0].status, 'sent')
     assert.equal(
       (
         await database

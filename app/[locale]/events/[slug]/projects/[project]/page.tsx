@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import ProjectPageShell from '@/app/components/projects/ProjectPageShell'
 import ProjectDetail from '@/app/components/projects/ProjectDetail'
@@ -22,9 +23,11 @@ type Params = {
   searchParams: { new?: string }
 }
 
+const readProject = cache(getPublicProject)
+
 export async function generateMetadata({ params }: Params) {
   const event = getLiveEvent(params.slug)
-  const project = event && (await getPublicProject(event.slug, params.project))
+  const project = event && (await readProject(event.slug, params.project))
   if (!event || !project) return {}
   const makers = projectHackers(project)
     .map((hacker) => hacker.name)
@@ -40,7 +43,7 @@ export async function generateMetadata({ params }: Params) {
 export default async function ProjectPage({ params, searchParams }: Params) {
   const event = getLiveEvent(params.slug)
   if (!event) notFound()
-  const project = await getPublicProject(event.slug, params.project)
+  const project = await readProject(event.slug, params.project)
   if (!project) notFound()
   const current = submittedProjectCard(
     project,

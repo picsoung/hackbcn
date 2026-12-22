@@ -141,6 +141,22 @@ async function main() {
     )
     process.env.HACKBARNA_CONTACT_SYNC_ENABLED = 'true'
     process.env.HACKBARNA_RESEND_API_KEY = 'fixture-not-a-real-key'
+    // Saving Bob's language must sync immediately without draining Alice's row.
+    const originalFetch = global.fetch
+    const synced = []
+    try {
+      global.fetch = async (_, options) => {
+        synced.push(JSON.parse(options.body).properties.communication_language)
+        return Response.json({ id: 'contact' })
+      }
+      const saved = await route.PATCH(
+        request({ communicationLanguage: 'en', revision: 0 }),
+      )
+      assert.equal((await saved.json()).preferences.contactSync, 'synced')
+      assert.deepEqual(synced, ['en'])
+    } finally {
+      global.fetch = originalFetch
+    }
     let calls = 0
     await store.dispatchContactPreferences(alice.id, async () => {
       calls++
@@ -159,7 +175,8 @@ async function main() {
       .update(accountCommunications)
       .set({ nextAttemptAt: new Date(0) })
       .where(eq(accountCommunications.accountId, alice.id))
-    await store.dispatchContactPreferences(alice.id, async () =>
+    // Hourly recovery has no account filter and picks up the failed save.
+    await store.dispatchContactPreferences(undefined, async () =>
       Response.json({ id: 'contact' }),
     )
     assert.equal(

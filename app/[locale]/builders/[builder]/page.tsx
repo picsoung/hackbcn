@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getBuilderCatalog } from '@/lib/builder-catalog'
@@ -18,8 +19,11 @@ import ProjectGrid from '@/app/components/projects/ProjectGrid'
 export const dynamic = 'force-dynamic'
 type Params = { params: { locale: string; builder: string } }
 
+// Metadata and HTML share one read, scoped to this server render.
+const readCatalog = cache(getBuilderCatalog)
+
 export async function generateMetadata({ params }: Params) {
-  const { profiles, aliases } = await getBuilderCatalog(params.locale)
+  const { profiles, aliases } = await readCatalog(params.locale)
   const slug = aliases.get(params.builder) ?? params.builder
   const profile = profiles.find((builder) => builder.slug === slug)
   if (!profile) notFound()
@@ -46,7 +50,7 @@ export async function generateMetadata({ params }: Params) {
 }
 
 export default async function BuilderPage({ params }: Params) {
-  const { profiles, projects, aliases } = await getBuilderCatalog(params.locale)
+  const { profiles, projects, aliases } = await readCatalog(params.locale)
   const target = aliases.get(params.builder)
   if (target) redirect(builderProfilePath(params.locale, target))
   const profile = profiles.find((builder) => builder.slug === params.builder)
