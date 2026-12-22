@@ -21,4 +21,5 @@ export default async () => {
     )
   console.log('Review notification delivery', await response.json())
 }
-export const config = { schedule: '*/5 * * * *' }
+// Share the hourly recovery window with contact-preferences.
+export const config = { schedule: '0 * * * *' }

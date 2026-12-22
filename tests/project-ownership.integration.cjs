@@ -922,6 +922,35 @@ async function main() {
       posts.push({ url, options })
       return new Response('ok')
     }
+    // Use Netlify's request store with a fake provider. Wait for background
+    // work separately from the mutation, including when a transaction fails.
+    const requests =
+      globalThis[Symbol.for('@netlify/functions/request-context-store')]
+    async function reviewRequest(
+      work,
+      expectedTasks,
+      context = 'production',
+      send = delivered,
+    ) {
+      const tasks = []
+      const originalFetch = global.fetch
+      global.fetch = send
+      try {
+        return await requests.run(
+          {
+            context: {
+              deploy: { context },
+              waitUntil: (task) => tasks.push(task),
+            },
+          },
+          work,
+        )
+      } finally {
+        await Promise.all(tasks)
+        global.fetch = originalFetch
+        assert.equal(tasks.length, expectedTasks)
+      }
+    }
     const nextEdit = async (label) => {
       const editor = await edits.projectEditor(alice, projectKey, 'en')
       return edits.saveProjectEdit(alice, projectKey, editor.revision, {
@@ -929,7 +958,24 @@ async function main() {
         name: label,
       })
     }
-    await nextEdit('Review alert fixture')
+    const { reviewTransaction } = require('../lib/projects/review-queue.ts')
+    await assert.rejects(
+      () =>
+        reviewRequest(
+          () =>
+            reviewTransaction(async (_, notify) => {
+              await notify({ key: 'rollback', projectKey, alert: {} })
+              throw Error('Rollback fixture')
+            }),
+          0,
+        ),
+      /Rollback fixture/,
+    )
+    await reviewRequest(
+      () => nextEdit('Review alert fixture'),
+      0,
+      'deploy-preview',
+    )
     const queued = await database.select().from(tables.reviewNotifications)
     assert.equal(queued.length, 1)
     assert.equal(queued[0].status, 'pending')
@@ -938,7 +984,7 @@ async function main() {
       JSON.stringify(queued),
       /hooks\.slack\.com|@example\.test|A verified team update|api\/media/,
     )
-    assert.equal(posts.length, 0, 'Saving never makes provider calls')
+    assert.equal(posts.length, 0, 'Previews never make provider calls')
     let delivery = await dispatchReviewNotifications(
       async () => new Response('private provider error', { status: 500 }),
     )
@@ -969,29 +1015,44 @@ async function main() {
     assert.equal(delivery.cancelled, 1)
     assert.equal(delivery.sent, 1)
     assert.match(posts.at(-1).options.body, /Latest alert fixture/)
+    const sentBeforeEdit = posts.length
+    const savedEdit = await reviewRequest(() => nextEdit('On commit'), 1)
+    assert.equal(savedEdit.status, 'pending')
+    assert.equal(posts.length, sentBeforeEdit + 1)
+    assert.match(posts.at(-1).options.body, /On commit/)
+    assert.equal((await dispatchReviewNotifications(delivered)).sent, 0)
     console.log(
       'PASS transactional outbox, provider-failure isolation, bounded retries, acknowledged-message deduplication and stale-revision cancellation',
     )
 
     const claimKey = 'archive:notification-unknown-fixture'
-    const manual = await store.requestProjectClaim(
-      stranger,
-      claimKey,
-      'Please verify my contribution privately',
+    const manual = await reviewRequest(
+      () =>
+        store.requestProjectClaim(
+          stranger,
+          claimKey,
+          'Please verify my contribution privately',
+        ),
+      1,
     )
     const beforeRepeat = await database
       .select()
       .from(tables.reviewNotifications)
-    await store.requestProjectClaim(
-      stranger,
-      claimKey,
-      'Updated private claim explanation',
+    await reviewRequest(
+      () =>
+        store.requestProjectClaim(
+          stranger,
+          claimKey,
+          'Updated private claim explanation',
+        ),
+      0,
     )
     assert.equal(
       (await database.select().from(tables.reviewNotifications)).length,
       beforeRepeat.length,
     )
-    assert.equal((await dispatchReviewNotifications(delivered)).sent, 1)
+    assert.equal((await dispatchReviewNotifications(delivered)).sent, 0)
+    assert.match(posts.at(-1).options.body, /Ownership request needs review/)
     assert.doesNotMatch(
       posts.at(-1).options.body,
       /explanation|@example|contribution privately/,
@@ -1035,19 +1096,22 @@ async function main() {
       concurrentDelivery.reduce((sum, item) => sum + item.sent, 0),
       1,
     )
-    await nextEdit('Rate-limit fixture')
-    delivery = await dispatchReviewNotifications(
+    const limitedEdit = await reviewRequest(
+      () => nextEdit('Rate-limit fixture'),
+      1,
+      'production',
       async () =>
         new Response('rate limited', {
           status: 429,
           headers: { 'Retry-After': '600' },
         }),
     )
-    assert.equal(delivery.retried, 1)
+    assert.equal(limitedEdit.status, 'pending')
     const [rateLimited] = await database
       .select()
       .from(tables.reviewNotifications)
       .where(eq(tables.reviewNotifications.status, 'pending'))
+    assert.equal(rateLimited.lastError, 'http_429')
     assert.ok(rateLimited.nextAttemptAt.getTime() > Date.now() + 590000)
     assert.equal((await dispatchReviewNotifications(delivered)).sent, 0)
     const pendingEditor = await edits.projectEditor(alice, projectKey, 'en')
@@ -1123,6 +1187,7 @@ async function main() {
     )
     await require('./event-participation.cjs')({
       database,
+      reviewRequest,
       alice,
       bob,
       stranger,

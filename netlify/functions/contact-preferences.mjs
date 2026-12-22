@@ -18,4 +18,5 @@ export default async () => {
     throw new Error(`Contact dispatcher returned ${response.status}`)
   console.log('Communication preference sync', await response.json())
 }
-export const config = { schedule: '*/5 * * * *' }
+// Share the hourly recovery window with review-notifications.
+export const config = { schedule: '0 * * * *' }

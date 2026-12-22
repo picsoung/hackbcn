@@ -40,8 +40,29 @@ that change separately.
 4. Use **Create a merge commit**. The production rule allows only that merge
    method, preserving the shared ancestry of these long-lived branches. Do not
    squash a release or delete/reset the preview branch afterward.
-5. Netlify rebuilds `main` with production settings. Check the production deploy
-   and affected flows after it finishes.
+5. Netlify rebuilds `main` with production settings for site changes. Check the
+   production deploy and affected flows after it finishes.
+
+### Keeping Netlify usage down
+
+Batch ready changes in a single release. The `ignore` command in `netlify.toml`
+skips production builds when the Git diff is confined to `README.md`, `docs/`,
+`tests/` and `.github/`. It allows previews, same-commit rebuilds and builds
+with missing history. Use a same-commit rebuild or clear the build cache when
+releasing an environment change without a site change.
+
+After publishing, check both notification schedules in Netlify Functions.
+Each should run once at minute zero, with one internal POST per job. Over a
+quiet 24 hours, expect 24 runs per job and 48 internal requests. Compare
+database compute in **Data & storage → Database** over comparable traffic
+periods. Keep sleep set to five minutes. Visits to dynamic pages and activity
+on preview databases can still consume compute between recovery runs.
+
+The home, events index, sponsor, testimonials and conduct pages are pre-rendered
+in four locales and revalidate on demand after 15 minutes. Check the published
+cache status on repeated requests. Account, project, builder and live event
+pages must remain dynamic so privacy and participation changes take effect
+without waiting for a shared cache to expire.
 
 Both branches require PRs and passing checks, and block force pushes and deletion.
 No additional reviewer is mandatory, so the owner can operate this flow alone.

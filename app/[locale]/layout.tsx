@@ -8,6 +8,14 @@ import { siteLocales } from '@/lib/page-seo'
 import { notFound } from 'next/navigation'
 import i18nConfig from '../../i18n.json'
 
+// Pre-render the public, file-backed pages. Account, project and live event
+// routes opt out with force-dynamic. Refresh date-based event listings on demand.
+export function generateStaticParams() {
+  return siteLocales.map((locale) => ({ locale }))
+}
+
+export const revalidate = 900
+
 function getMetadataBase() {
   return new URL(siteOrigin())
 }

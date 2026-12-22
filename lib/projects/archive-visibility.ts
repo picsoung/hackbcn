@@ -14,9 +14,12 @@ import { publicArchiveCreators } from './creator-privacy'
 import { withArchivePreviews } from './website-preview'
 
 /** Resolve privacy before any content is passed to a public component. Fail closed on DB errors. */
-export async function getPublicArchivedProjects() {
+export async function getPublicArchivedProjects(eventSlug?: string) {
   noStore()
-  const sources = getBuiltProjects()
+  // An event without archived projects needs no visibility or content queries.
+  const sources = getBuiltProjects().filter(
+    (project) => eventSlug === undefined || project.data.event === eventSlug,
+  )
   if (!sources.length) return []
   const overrides = await getDb()
     .select({
@@ -49,13 +52,11 @@ export async function getPublicArchivedProjects() {
 }
 
 export async function getPublicArchivedProjectsByEvent(eventSlug: string) {
-  return (await getPublicArchivedProjects())
-    .filter((project) => project.data.event === eventSlug)
-    .sort(
-      (a, b) =>
-        Number(!a.data.winner) - Number(!b.data.winner) ||
-        a.data.title.toLowerCase().localeCompare(b.data.title.toLowerCase()),
-    )
+  return (await getPublicArchivedProjects(eventSlug)).sort(
+    (a, b) =>
+      Number(!a.data.winner) - Number(!b.data.winner) ||
+      a.data.title.toLowerCase().localeCompare(b.data.title.toLowerCase()),
+  )
 }
 
 export async function getPublicArchivedProject(

@@ -25,6 +25,18 @@ module.exports = async function verifyEvent(origin, tokens, pool, member) {
     const errors = []
     page.on('pageerror', (err) => errors.push(err.message))
     await page.clock.setFixedTime(new Date())
+    // The local Next server runs on the fixture date. Use Draft Mode so the
+    // homepage renders at that date without overwriting the real build cache.
+    assert.equal(new URL(origin).hostname, '127.0.0.1')
+    const { preview } = require('../.next/prerender-manifest.json')
+    await context.addCookies([
+      {
+        name: '__prerender_bypass',
+        value: preview.previewModeId,
+        url: origin,
+        httpOnly: true,
+      },
+    ])
     const signIn = async (i) => {
       await context.clearCookies()
       await context.addCookies([

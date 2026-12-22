@@ -1,5 +1,5 @@
 import 'server-only'
-import { enqueueReviewNotification } from './review-queue'
+import { reviewTransaction } from './review-queue'
 import { reviewNotificationSettings, reviewText } from './review-notifications'
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getDb } from '@/db'
@@ -217,7 +217,7 @@ export async function requestProjectClaim(
   // Match by a stable source ID. Never grant rights from a typed name/social link.
   // A valid but unknown reference uses the same review response as a private
   // project. Unrelated accounts cannot use claiming as an existence oracle.
-  return getDb().transaction(async (tx) => {
+  return reviewTransaction(async (tx, notify) => {
     // Serialize this account's requests to enforce the pending-request cap.
     await tx
       .select({ id: identityAccounts.id })
@@ -333,7 +333,7 @@ export async function requestProjectClaim(
       reviewNotificationSettings().enabled
     ) {
       const requested = await sourceProject(reference.key, 'en', tx)
-      await enqueueReviewNotification(tx, {
+      await notify({
         key: `claim:${claim.id}:${claim.requestedAt.getTime()}`,
         projectKey: reference.key,
         claimId: claim.id,
