@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { MDXRemote } from 'next-mdx-remote/rsc'
 import ReactMarkdown from 'react-markdown'
@@ -19,8 +20,11 @@ import ProjectVideo, {
 
 type Params = { params: { slug: string[]; locale: string } }
 
+// Use primitive keys so separately created route params share the request read.
+const readProject = cache((...slug: string[]) => getPublicArchivedProject(slug))
+
 export async function generateMetadata({ params }: Params) {
-  const project = await getPublicArchivedProject(params.slug)
+  const project = await readProject(...params.slug)
   if (!project) return {}
   return projectMetadata(
     `/${params.locale}/projects/${params.slug.map(encodeURIComponent).join('/')}`,
@@ -32,7 +36,7 @@ export async function generateMetadata({ params }: Params) {
 export const dynamic = 'force-dynamic'
 
 export default async function ProjectBySlug({ params }: Params) {
-  const project = await getPublicArchivedProject(params.slug)
+  const project = await readProject(...params.slug)
   if (!project) notFound()
   const { data } = project
   const copy = projectPageCopy(params.locale)

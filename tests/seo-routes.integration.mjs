@@ -43,6 +43,38 @@ while (Date.now() < readyDeadline) {
 }
 assert.ok(ready, `Server did not become ready: ${base}`)
 
+// Assert Next's local production headers before a hosting adapter rewrites them.
+if (['127.0.0.1', 'localhost'].includes(new URL(base).hostname)) {
+  for (const path of [
+    '/en',
+    '/ca/events',
+    '/es/conduct',
+    '/fr/testimonials',
+    '/en/sponsor',
+  ]) {
+    const response = await request(path)
+    assert.equal(response.status, 200, path)
+    assert.match(
+      response.headers.get('cache-control') ?? '',
+      /s-maxage=900/,
+      path,
+    )
+    await response.body?.cancel()
+  }
+  for (const path of [
+    '/en/account',
+    '/en/auth',
+    '/api/auth/session',
+    ...(process.argv.includes('--with-projects') ? ['/en/projects'] : []),
+  ]) {
+    const response = await request(path)
+    assert.ok(response.status < 400, path)
+    assert.match(response.headers.get('cache-control') ?? '', /no-store/, path)
+    await response.body?.cancel()
+  }
+  console.log('PASS public cache lifetime and private route isolation')
+}
+
 async function verifyPage(path, content, translated = false) {
   const response = await request(path)
   assert.equal(response.status, 200, path)

@@ -1,5 +1,5 @@
 import 'server-only'
-import { enqueueReviewNotification } from './review-queue'
+import { reviewTransaction } from './review-queue'
 import { reviewNotificationSettings, reviewText } from './review-notifications'
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { getDb } from '@/db'
@@ -151,7 +151,7 @@ export async function saveProjectEdit(
     content = validateProjectEdit(input)
   if (!ref || !Number.isSafeInteger(revision) || revision < 0)
     throw new ProjectAccessError('invalid', 422)
-  const { preview, ...result } = await getDb().transaction(async (tx) => {
+  const { preview, ...result } = await reviewTransaction(async (tx, notify) => {
     await membership(tx, user, ref.key)
     await assertMediaReference(content.image, user.id, 'project', ref.key, tx)
     const source = await sourceProject(ref.key, 'en', tx)
@@ -223,7 +223,7 @@ export async function saveProjectEdit(
             (content[key] ?? '').trim() !== (baseline?.[key] ?? '').trim(),
         )
         .map((key) => labels[key])
-      await enqueueReviewNotification(tx, {
+      await notify({
         key: `edit:${ref.key}:${next}`,
         projectKey: ref.key,
         revision: next,
