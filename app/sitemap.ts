@@ -5,6 +5,7 @@ import {
 } from '@/lib/events-server'
 import { hackNights } from '@/data/hacknights'
 import i18nConfig from '../i18n.json'
+import { createCreatorPrivacyReader } from '@/lib/projects/creator-privacy'
 import { getPublicArchivedProjects } from '@/lib/projects/archive-visibility'
 import { LIVE_EVENTS } from '@/lib/live/config'
 import { listProjectSitemapEntries } from '@/lib/live/projects'
@@ -30,18 +31,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .map((e) => e.slug)
     .filter((s) => !PAST_LEGACY_SLUGS.includes(s))
   const hackNightSlugs = hackNights.map((hn) => hn.slug)
-  const archivedProjects = await getPublicArchivedProjects()
+  const readPrivacy = createCreatorPrivacyReader()
+  const archivedProjects = await getPublicArchivedProjects(
+    undefined,
+    readPrivacy,
+  )
   const liveProjects = (await listProjectSitemapEntries()).filter((p) =>
     Object.hasOwn(LIVE_EVENTS, p.eventSlug),
   )
-  const { profiles: builders } = await getBuilderCatalog('en')
+  const { profiles: builders } = await getBuilderCatalog('en', readPrivacy)
 
-  const now = new Date()
-
-  function safeDate(input: unknown): Date {
+  function safeDate(input: unknown): Date | undefined {
     if (input instanceof Date && !isNaN(input.getTime())) return input
     const d = new Date(input as string)
-    return isNaN(d.getTime()) ? now : d
+    return isNaN(d.getTime()) ? undefined : d
   }
 
   const out: MetadataRoute.Sitemap = []
@@ -50,14 +53,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Homepage
     out.push({
       url: `${SITE}/${locale}`,
-      lastModified: now,
       changeFrequency: 'weekly',
       priority: 1.0,
     })
     // Events list
     out.push({
       url: `${SITE}/${locale}/events`,
-      lastModified: now,
       changeFrequency: 'weekly',
       priority: 0.9,
     })
@@ -65,7 +66,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Partnership page
     out.push({
       url: `${SITE}/${locale}/sponsor`,
-      lastModified: now,
       changeFrequency: 'monthly',
       priority: 0.8,
     })
@@ -74,7 +74,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     for (const slug of PAST_LEGACY_SLUGS) {
       out.push({
         url: `${SITE}/${locale}/${slug}`,
-        lastModified: now,
         changeFrequency: 'yearly',
         priority: 0.5,
       })
@@ -85,7 +84,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const event = allEvents.find((e) => e.slug === slug)
       out.push({
         url: `${SITE}/${locale}/events/${slug}`,
-        lastModified: event ? safeDate(event.endDate) : now,
+        lastModified: event ? safeDate(event.endDate) : undefined,
         changeFrequency: 'monthly',
         priority: featured?.slug === slug ? 0.95 : 0.7,
       })
@@ -96,7 +95,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const hn = hackNights.find((x) => x.slug === slug)
       out.push({
         url: `${SITE}/${locale}/events/${slug}`,
-        lastModified: hn ? safeDate(hn.endDate) : now,
+        lastModified: hn ? safeDate(hn.endDate) : undefined,
         changeFrequency: 'yearly',
         priority: 0.4,
       })

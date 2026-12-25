@@ -102,6 +102,7 @@ export default function OrgNavbar({ featuredEvent }: { featuredEvent?: Event | n
                         <Link
                           key={item.name}
                           href={item.href}
+                          prefetch={item.href.endsWith('/projects') ? false : undefined}
                           className={`text-sm font-medium transition-colors ${
                             pathname.startsWith(item.href)
                               ? 'text-ink'
@@ -183,6 +184,7 @@ export default function OrgNavbar({ featuredEvent }: { featuredEvent?: Event | n
                       <Link
                         key={item.name}
                         href={item.href}
+                        prefetch={item.href.endsWith('/projects') ? false : undefined}
                         className="block py-2 pl-6 pr-4 text-base font-medium text-ink-dim hover:text-ink"
                       >
                         {item.name}

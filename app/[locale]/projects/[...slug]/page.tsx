@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import { createCreatorPrivacyReader } from '@/lib/projects/creator-privacy'
 import { notFound } from 'next/navigation'
 import { MDXRemote } from 'next-mdx-remote/rsc'
 import ReactMarkdown from 'react-markdown'
@@ -21,7 +22,11 @@ import ProjectVideo, {
 type Params = { params: { slug: string[]; locale: string } }
 
 // Use primitive keys so separately created route params share the request read.
-const readProject = cache((...slug: string[]) => getPublicArchivedProject(slug))
+// React cache creates the reader once per server render, not per process.
+const readPrivacy = cache(createCreatorPrivacyReader)
+const readProject = cache((...slug: string[]) =>
+  getPublicArchivedProject(slug, readPrivacy()),
+)
 
 export async function generateMetadata({ params }: Params) {
   const project = await readProject(...params.slug)
@@ -46,6 +51,7 @@ export default async function ProjectBySlug({ params }: Params) {
     current,
     (data.hackers ?? []).map(projectBuilder),
     params.locale,
+    readPrivacy(),
   )
   const { content, media } = archivedProjectContent(project)
   const links = projectLinks([

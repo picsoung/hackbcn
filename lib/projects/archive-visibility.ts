@@ -10,11 +10,17 @@ import {
 } from '@/app/helpers/projects'
 import { projectReference } from './ownership'
 import { approvedProjectContent, applyArchiveContent } from './approved-content'
-import { publicArchiveCreators } from './creator-privacy'
+import {
+  publicArchiveCreators,
+  type CreatorPrivacyReader,
+} from './creator-privacy'
 import { withArchivePreviews } from './website-preview'
 
 /** Resolve privacy before any content is passed to a public component. Fail closed on DB errors. */
-export async function getPublicArchivedProjects(eventSlug?: string) {
+export async function getPublicArchivedProjects(
+  eventSlug?: string,
+  readPrivacy?: CreatorPrivacyReader,
+) {
   noStore()
   // An event without archived projects needs no visibility or content queries.
   const sources = getBuiltProjects().filter(
@@ -48,11 +54,15 @@ export async function getPublicArchivedProjects(eventSlug?: string) {
       .map((project) =>
         applyArchiveContent(project, approved.get(`archive:${project.slug}`)),
       ),
+    readPrivacy,
   ).then(withArchivePreviews)
 }
 
-export async function getPublicArchivedProjectsByEvent(eventSlug: string) {
-  return (await getPublicArchivedProjects(eventSlug)).sort(
+export async function getPublicArchivedProjectsByEvent(
+  eventSlug: string,
+  readPrivacy?: CreatorPrivacyReader,
+) {
+  return (await getPublicArchivedProjects(eventSlug, readPrivacy)).sort(
     (a, b) =>
       Number(!a.data.winner) - Number(!b.data.winner) ||
       a.data.title.toLowerCase().localeCompare(b.data.title.toLowerCase()),
@@ -61,6 +71,7 @@ export async function getPublicArchivedProjectsByEvent(eventSlug: string) {
 
 export async function getPublicArchivedProject(
   slug: string[],
+  readPrivacy?: CreatorPrivacyReader,
 ): Promise<Project | null> {
   noStore()
   const reference = projectReference(`archive:${slug.join('/')}`)
@@ -75,12 +86,17 @@ export async function getPublicArchivedProject(
   return (override?.visibility ??
     (source.data.status === 'private' ? 'private' : 'public')) === 'public'
     ? (
-        await publicArchiveCreators([
-          applyArchiveContent(
-            source,
-            (await approvedProjectContent([reference.key])).get(reference.key),
-          ),
-        ]).then(withArchivePreviews)
+        await publicArchiveCreators(
+          [
+            applyArchiveContent(
+              source,
+              (await approvedProjectContent([reference.key])).get(
+                reference.key,
+              ),
+            ),
+          ],
+          readPrivacy,
+        ).then(withArchivePreviews)
       )[0]
     : null
 }

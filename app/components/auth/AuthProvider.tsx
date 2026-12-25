@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { IdentityUser } from '@/lib/auth/types'
+import { createSessionRefreshGate } from '@/lib/auth/session-refresh'
 
 const AuthContext = createContext<{
   user: IdentityUser | null
@@ -20,7 +21,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const controller = new AbortController()
     let active = true
+    const gate = createSessionRefreshGate()
     const refresh = async () => {
+      if (!active || !gate.tryStart()) return
       try {
         const response = await fetch('/api/auth/session', {
           cache: 'no-store',
@@ -34,6 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {
         /* A temporary failure does not overwrite an established UI identity. */
       } finally {
+        gate.finish()
         if (active) setLoading(false)
       }
     }
