@@ -26,7 +26,7 @@ export default function OrgFooter() {
             <a href={getDigestHref(intl.locale)} className="hover:text-ground transition-colors rounded-pixel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ground focus-visible:ring-offset-2 focus-visible:ring-offset-inversion">
               {intl.t('home.navbar.digest')}
             </a>
-            <Link href={`/${intl.locale}/projects`} className="hover:text-ground transition-colors rounded-pixel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ground focus-visible:ring-offset-2 focus-visible:ring-offset-inversion">
+            <Link href={`/${intl.locale}/projects`} prefetch={false} className="hover:text-ground transition-colors rounded-pixel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ground focus-visible:ring-offset-2 focus-visible:ring-offset-inversion">
               {intl.t('projects.title')}
             </Link>
             <Link href={`/${intl.locale}/testimonials`} className="hover:text-ground transition-colors rounded-pixel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ground focus-visible:ring-offset-2 focus-visible:ring-offset-inversion">

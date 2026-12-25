@@ -4,6 +4,10 @@ import {
   getPublicArchivedProjects,
   getPublicArchivedProjectsByEvent,
 } from './projects/archive-visibility'
+import {
+  createCreatorPrivacyReader,
+  type CreatorPrivacyReader,
+} from '@/lib/projects/creator-privacy'
 import { getEventDataBySlug } from '@/lib/events-server'
 import { getLiveEvent } from '@/lib/live/config'
 import {
@@ -57,14 +61,18 @@ export async function getProjectEventSummaries(
   })
 }
 
-export async function getEventProjectCards(locale: string, eventSlug: string) {
+export async function getEventProjectCards(
+  locale: string,
+  eventSlug: string,
+  readPrivacy = createCreatorPrivacyReader(),
+) {
   const event = getEventDataBySlug(eventSlug)?.event
   const live = getLiveEvent(eventSlug)
-  const archived = (await getPublicArchivedProjectsByEvent(eventSlug)).map(
-    (project) => archivedProjectCard(project, locale, event),
-  )
+  const archived = (
+    await getPublicArchivedProjectsByEvent(eventSlug, readPrivacy)
+  ).map((project) => archivedProjectCard(project, locale, event))
   if (!live) return archived
-  const submitted = await listProjects(eventSlug)
+  const submitted = await listProjects(eventSlug, readPrivacy)
   return [
     ...submitted.map((project) =>
       submittedProjectCard(project, locale, event ?? live, {
@@ -75,8 +83,11 @@ export async function getEventProjectCards(locale: string, eventSlug: string) {
   ]
 }
 
-export async function getProjectCatalog(locale: string) {
-  const submitted = await listAllProjects()
+export async function getProjectCatalog(
+  locale: string,
+  readPrivacy: CreatorPrivacyReader = createCreatorPrivacyReader(),
+) {
+  const submitted = await listAllProjects(readPrivacy)
   return [
     ...submitted.map((project) => {
       const live = getLiveEvent(project.eventSlug)!
@@ -85,14 +96,15 @@ export async function getProjectCatalog(locale: string) {
         category: categoryLabel(project.category),
       })
     }),
-    ...(await getPublicArchivedProjects()).map((project) =>
-      archivedProjectCard(
-        project,
-        locale,
-        project.data.event
-          ? getEventDataBySlug(project.data.event)?.event
-          : undefined,
-      ),
+    ...(await getPublicArchivedProjects(undefined, readPrivacy)).map(
+      (project) =>
+        archivedProjectCard(
+          project,
+          locale,
+          project.data.event
+            ? getEventDataBySlug(project.data.event)?.event
+            : undefined,
+        ),
     ),
   ]
 }

@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test:auth": "node --experimental-strip-types --test tests/auth.test.mjs",
+    "test:auth": "node --experimental-strip-types --test tests/auth.test.mjs tests/auth-start.test.cjs tests/request-cost.test.mjs",
     "format": "npx prettier --write .",
     "format:check": "npx prettier --check .",
     "sponsorship:budget": "node scripts/sponsorship-budget.mjs",

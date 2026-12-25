@@ -30,6 +30,7 @@ export default function ProjectBuilders({
                 {builder.href ? (
                   <Link
                     href={builder.href}
+                    prefetch={false}
                     className="underline underline-offset-4 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
                   >
                     <div className="absolute left-0 top-0">

@@ -1,4 +1,5 @@
 import { cache } from 'react'
+import { createCreatorPrivacyReader } from '@/lib/projects/creator-privacy'
 import { notFound } from 'next/navigation'
 import ProjectPageShell from '@/app/components/projects/ProjectPageShell'
 import ProjectDetail from '@/app/components/projects/ProjectDetail'
@@ -23,7 +24,11 @@ type Params = {
   searchParams: { new?: string }
 }
 
-const readProject = cache(getPublicProject)
+// React cache creates the reader once per server render, not per process.
+const readPrivacy = cache(createCreatorPrivacyReader)
+const readProject = cache((eventSlug: string, slug: string) =>
+  getPublicProject(eventSlug, slug, readPrivacy()),
+)
 
 export async function generateMetadata({ params }: Params) {
   const event = getLiveEvent(params.slug)
@@ -54,6 +59,7 @@ export default async function ProjectPage({ params, searchParams }: Params) {
     current,
     projectHackers(project).map(projectBuilder),
     params.locale,
+    readPrivacy(),
   )
   const copy = projectPageCopy(params.locale)
   const screenshot =

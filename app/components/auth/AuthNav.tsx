@@ -19,6 +19,7 @@ export default function AuthNav() {
   return (
     <Link
       href={`/${intl.locale}/${user ? 'account' : 'auth' + next}`}
+      prefetch={false}
       className="inline-flex min-h-10 items-center rounded-pixel px-2 text-sm font-semibold text-ink hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     >
       {intl.t(user ? 'auth.navAccount' : 'auth.signIn')}
