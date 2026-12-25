@@ -4,6 +4,7 @@ import { getDb } from '@/db'
 import { creatorPrivacy, liveProjects, projectVisibility } from '@/db/schema'
 import { getBuiltProjects, type Project } from '@/app/helpers/projects'
 import { buildBuilderDirectory } from '@/lib/builders'
+import { createRequestReader } from './read-scope'
 import { verifiedBuilderBindings } from '@/lib/community/claimed-profiles'
 import { verifiedEmailGroups } from '@/lib/community/builder-matches'
 import { projectBuilder } from '@/lib/project-detail'
@@ -116,6 +117,17 @@ export async function creatorPrivacyContext(
   }
 }
 
+export type CreatorPrivacyReader = () => ReturnType<
+  typeof creatorPrivacyContext
+>
+
+// Pass this reader through a single public render. Keep normal management and
+// transaction calls fresh, and never cache the underlying private roster beyond
+// the current request. The caller must not serialize the matching context.
+export function createCreatorPrivacyReader(): CreatorPrivacyReader {
+  return createRequestReader(() => creatorPrivacyContext())
+}
+
 export function creditPrivacy(
   context: Awaited<ReturnType<typeof creatorPrivacyContext>>,
   key: string,
@@ -168,9 +180,12 @@ function publicBody(content: string, fields: PrivacyField[]) {
     )
 }
 
-export async function publicArchiveCreators(projects: Project[]) {
+export async function publicArchiveCreators(
+  projects: Project[],
+  readPrivacy: CreatorPrivacyReader = creatorPrivacyContext,
+) {
   if (!projects.length) return []
-  const context = await creatorPrivacyContext()
+  const context = await readPrivacy()
   return projects.map((project) => {
     const key = `archive:${project.slug}`
     const projectFields =
@@ -237,9 +252,12 @@ export async function publicSubmittedCreators<
     linkedinUrl: string
     hackers: ProjectHacker[]
   },
->(projects: T[]): Promise<(T & { creatorCreditsHidden?: boolean })[]> {
+>(
+  projects: T[],
+  readPrivacy: CreatorPrivacyReader = creatorPrivacyContext,
+): Promise<(T & { creatorCreditsHidden?: boolean })[]> {
   if (!projects.length) return []
-  const context = await creatorPrivacyContext()
+  const context = await readPrivacy()
   return projects.map((project) => {
     const key = `submitted:${project.eventSlug}:${project.slug}`
     const projectFields =

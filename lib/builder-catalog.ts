@@ -16,7 +16,8 @@ import { applyClaimedDisplays } from './community/claimed-display'
 import { applyBuilderDisplays } from './community/builder-display'
 import { builderDisplayOverrides } from './community/builder-profiles'
 import {
-  creatorPrivacyContext,
+  createCreatorPrivacyReader,
+  type CreatorPrivacyReader,
   globalBuilderFields,
 } from '@/lib/projects/creator-privacy'
 import { maskBuilderFields } from './projects/privacy-model'
@@ -30,10 +31,13 @@ export function sourceBuilderProfiles(projects: ProjectCard[]) {
   )
 }
 
-export async function getBuilderCatalog(locale: string) {
-  const projects = await getProjectCatalog(locale)
+export async function getBuilderCatalog(
+  locale: string,
+  readPrivacy: CreatorPrivacyReader = createCreatorPrivacyReader(),
+) {
+  const projects = await getProjectCatalog(locale, readPrivacy)
   const sourceProfiles = sourceBuilderProfiles(projects)
-  const privacy = await creatorPrivacyContext()
+  const privacy = await readPrivacy()
   // Only surviving, publicly visible source credits can establish a redirect.
   const aliases = builderAliases(
     privacy.emailGroups,
@@ -62,8 +66,12 @@ export async function getProjectPageContext(
   current: ProjectCard,
   builders: ProjectBuilder[],
   locale: string,
+  readPrivacy: CreatorPrivacyReader = createCreatorPrivacyReader(),
 ) {
-  const { profiles, projects, aliases } = await getBuilderCatalog(locale)
+  const { profiles, projects, aliases } = await getBuilderCatalog(
+    locale,
+    readPrivacy,
+  )
   const combined = new Set(Array.from(aliases.values()))
   return {
     related: relatedProjectCards(current, projects),

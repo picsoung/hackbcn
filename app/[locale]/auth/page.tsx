@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { headers } from 'next/headers'
 import AuthShell from '@/app/components/auth/AuthShell'
 import AuthForm from '@/app/components/auth/AuthForm'
 import { getIdentityConfig } from '@/lib/auth/identity-config'
@@ -24,8 +25,25 @@ export default async function AuthPage({
   const locale = getAuthLocale(params.locale)
   let configured = false
   let signedIn = false
+  let canonicalLogin: string | undefined
   try {
-    configured = !!getIdentityConfig()
+    const config = getIdentityConfig()
+    configured = !!config
+    if (config) {
+      const callback = new URL(config.redirectUri)
+      const requestHeaders = headers()
+      const host =
+        requestHeaders.get('x-forwarded-host')?.split(',')[0].trim() ||
+        requestHeaders.get('host')
+      if (host && host !== callback.host) {
+        const url = new URL(`/${locale}/auth`, callback.origin)
+        url.searchParams.set(
+          'next',
+          getSafeReturnPath(searchParams.next, `/${locale}/account`),
+        )
+        canonicalLogin = url.toString()
+      }
+    }
     signedIn = !!(await getCurrentIdentity())
   } catch {}
   if (signedIn)
@@ -34,6 +52,7 @@ export default async function AuthPage({
     <AuthShell>
       <AuthForm
         configured={configured}
+        canonicalLogin={canonicalLogin}
         returnPath={searchParams.next}
         failed={!!searchParams.error}
       />

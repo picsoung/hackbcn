@@ -1,6 +1,9 @@
 import 'server-only'
 import { applySubmittedContent } from '@/lib/projects/approved-content'
-import { publicSubmittedCreators } from '@/lib/projects/creator-privacy'
+import {
+  publicSubmittedCreators,
+  type CreatorPrivacyReader,
+} from '@/lib/projects/creator-privacy'
 import { withSubmittedPreviews } from '@/lib/projects/website-preview'
 import {
   and,
@@ -134,6 +137,7 @@ export const categoryLabels = Object.fromEntries(
 
 export async function listProjects(
   eventSlug: string,
+  readPrivacy?: CreatorPrivacyReader,
 ): Promise<PublicProject[]> {
   return getDb()
     .select(publicColumns)
@@ -149,11 +153,13 @@ export async function listProjects(
         rows.map((row) => ({ ...row, hackers: projectHackers(row) })),
       ),
     )
-    .then(publicSubmittedCreators)
+    .then((rows) => publicSubmittedCreators(rows, readPrivacy))
     .then(withSubmittedPreviews)
 }
 
-export async function listAllProjects(): Promise<PublicProject[]> {
+export async function listAllProjects(
+  readPrivacy?: CreatorPrivacyReader,
+): Promise<PublicProject[]> {
   const events = Object.keys(LIVE_EVENTS)
   if (!events.length) return []
   return getDb()
@@ -166,7 +172,7 @@ export async function listAllProjects(): Promise<PublicProject[]> {
         rows.map((row) => ({ ...row, hackers: projectHackers(row) })),
       ),
     )
-    .then(publicSubmittedCreators)
+    .then((rows) => publicSubmittedCreators(rows, readPrivacy))
     .then(withSubmittedPreviews)
 }
 
@@ -209,6 +215,7 @@ export async function listProjectSitemapEntries() {
 export async function getPublicProject(
   eventSlug: string,
   slug: string,
+  readPrivacy?: CreatorPrivacyReader,
 ): Promise<PublicProject | null> {
   if (isHiddenProject(eventSlug, slug)) return null
   const [project] = await getDb()
@@ -228,6 +235,7 @@ export async function getPublicProject(
           await applySubmittedContent([
             { ...project, hackers: projectHackers(project) },
           ]),
+          readPrivacy,
         ).then(withSubmittedPreviews)
       )[0]
     : null

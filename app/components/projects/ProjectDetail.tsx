@@ -172,6 +172,7 @@ export default function ProjectDetail({
             <ProjectBuilders builders={builders} locale={locale} />
             <Link
               href={`/${locale}/account/projects?project=${encodeURIComponent(project.key)}`}
+              prefetch={false}
               className={textLink}
             >
               {projectManagementCopy(locale).manage}

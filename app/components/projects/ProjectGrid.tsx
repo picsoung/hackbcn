@@ -46,6 +46,7 @@ export default function ProjectGrid({
           <article className="flex h-full flex-col">
             <Link
               href={project.href}
+              prefetch={false}
               aria-label={`${copy.viewProject.replace('{name}', () => project.name)}${project.award?.trim() ? `. ${copy.prizeWinner}: ${project.award}` : ''}`}
               className={`group flex flex-1 flex-col focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 ${styles.focus}`}
             >
